@@ -1,6 +1,6 @@
-// 見本：Cloudflare Workers に LOVE connect HUB の受け口を置く。
-// 署名用の鍵は Workers の秘密の値（wrangler secret put LCH_SIGNING_KEY）に base64url で入れる。
-// 鍵の値をこのファイルやリポジトリに書かない。
+// サンプル：Cloudflare Workers に LOVE connect HUB の受信エンドポイントを置く。
+// 署名用のキーは Workers のシークレット（wrangler secret put LCH_SIGNING_KEY）に base64url で入れる。
+// キーの値をこのファイルやリポジトリに書かない。
 
 import {
   type Envelope,
@@ -12,9 +12,9 @@ import {
 } from "../src/index.ts";
 
 export interface Env {
-  /** 署名用の鍵（base64url、32 バイト以上）。秘密の値として登録する */
+  /** 署名用のキー（base64url、32 バイト以上）。シークレットとして登録する */
   LCH_SIGNING_KEY: string;
-  /** この受け口が受け付ける会社 ID */
+  /** この受信エンドポイントが受け付ける会社 ID */
   LCH_COMPANY: string;
 }
 
@@ -32,7 +32,7 @@ async function signingKey(env: Env): Promise<CryptoKey> {
   return cached.key;
 }
 
-/** 受け取った封筒の処理（ここを各ハブの処理に置き換える） */
+/** 受け取ったエンベロープの処理（ここを各ハブの処理に置き換える） */
 async function handle(env: Envelope): Promise<void> {
   void env;
 }
@@ -40,7 +40,7 @@ async function handle(env: Envelope): Promise<void> {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const key = await signingKey(env);
-    // 受け口は Workers の 1 つの実行の間だけ使う（重複防止の記憶も、その間だけ）。
+    // 受信エンドポイントは Workers の 1 つの実行の間だけ使う（重複防止の記憶も、その間だけ）。
     // 複数の実行・台数をまたいで重複を防ぐには、adapters/cloudflare/dedupe.ts の createDurableDedupe を dedupe に渡す（規格書 第16章）。
     const receiver = createReceiver({
       formats: FORMATS,

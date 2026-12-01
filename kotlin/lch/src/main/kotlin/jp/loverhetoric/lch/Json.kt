@@ -1,6 +1,6 @@
 package jp.loverhetoric.lch
 
-// 小さな JSON の読み書き（外部部品を入れないため）。下書きと返事に要る分だけ。
+// 小さな JSON の読み書き（外部部品を入れないため）。ドラフトと返事に要る分だけ。
 // 値は Map<String, Any?>・List<Any?>・String・Number・Boolean・null。
 
 /** JSON の文字にする。項目の順は渡した Map の順のまま */

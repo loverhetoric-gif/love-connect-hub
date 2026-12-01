@@ -30,7 +30,7 @@ test("続き物の番号：作って読める。形が違えば読めない", ()
   assert.throws(() => seqId("abc", 0));
   assert.throws(() => seqId("stream-0001", -1));
   assert.throws(() => seqId("stream-0001", 1.5));
-  // 作った番号は封筒の検査を通る
+  // 作った番号はエンベロープの検査を通る
   assert.ok(checkEnvelope(mk("stream", seqId("stream-0001", 999_999_999), { sq: 999_999_999 })).ok);
 });
 
@@ -87,7 +87,7 @@ test("ストリーミング：二重の片は捨て、置き場所があふれ�
 
 // ---- 同期 ----
 
-test("同期：元の版が今の版と同じときだけ書ける", () => {
+test("同期：元のバージョンが今のバージョンと同じときだけ書ける", () => {
   assert.deepEqual(checkVersion(3, 3), { ok: true, next: 4 });
   assert.deepEqual(checkVersion(3, 2), { ok: false, code: "VERSION_CONFLICT", current: 3 });
   assert.deepEqual(checkVersion(3, undefined), { ok: false, code: "VERSION_CONFLICT", current: 3 });

@@ -1,6 +1,6 @@
-// 相互の確認用の受け口。TypeScript の利用者の口（src/user.ts）を手元で動かし、
-// Swift の送り口が本物の受け口と話せるかを確かめる（swift/README.md の手順）。
-// 鍵とトークンはその場で作る使い捨て。外へは出さない。
+// 相互の確認用の受信エンドポイント。TypeScript の利用者向けエンドポイント（src/user.ts）を手元で動かし、
+// Swift の送信クライアントが本物の受信エンドポイントと話せるかを確かめる（swift/README.md の手順）。
+// キーとトークンはその場で作る使い捨て。外へは出さない。
 import { createServer } from "node:http";
 import {
   type DeviceKey,
@@ -31,7 +31,7 @@ const gateway = createUserGateway({
   onEnvelope: (env) => (received.push(env), { echo: env.b ?? null, by: env.by, co: env.co, ...(env.tk ? { tk: env.tk, v: env.v } : {}) }),
 });
 
-// 端末の鍵（規格書 第21章）：登録の入口と、端末の証明を求める利用者の口（/lch/v1/user-device）
+// 端末のキー（規格書 第21章）：登録エンドポイントと、端末の証明を求める利用者向けエンドポイント（/lch/v1/user-device）
 const devices = new Map<string, DeviceKey[]>();
 const codes = new Map<string, number>();
 const store = {

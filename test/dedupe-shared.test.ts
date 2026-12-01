@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { type DedupeStorage, createDeviceVerifier, createWebDeviceKey, deviceProofHeader, storageFirst } from "../src/index.ts";
 import { LchDedupeObject, createDurableDedupe } from "../adapters/cloudflare/dedupe.ts";
 
-// Durable Objects の storage と同じ呼び方の置き場所（鍵の順に並べて返す）
+// Durable Objects の storage と同じ呼び方の置き場所（キーの順に並べて返す）
 function memoryStorage(): DedupeStorage & { m: Map<string, unknown> } {
   const m = new Map<string, unknown>();
   return {
@@ -48,14 +48,14 @@ test("置き場所の記憶：窓の中の 2 回目は通さず、窓を過ぎ�
   assert.equal(await storageFirst(s, "a", 1_050, 100), false);
   assert.equal(await storageFirst(s, "a", 1_100, 100), true, "窓を過ぎたら新しく覚える");
   assert.equal(await storageFirst(s, "b", 1_150, 100), true);
-  // a を 1_100 で見直したので、1_000 の並べ替えの鍵だけが消え、a の見出しは残る
+  // a を 1_100 で見直したので、1_000 の並べ替えのキーだけが消え、a の見出しは残る
   assert.equal(s.m.get("s:a"), 1_100);
   assert.equal(await storageFirst(s, "a", 1_150, 100), false);
   assert.equal(await storageFirst(s, "c", 5_000, 100), true);
   assert.deepEqual([...s.m.keys()].sort(), ["s:c", `t:${"5000".padStart(16, "0")}:c`], "窓を過ぎた a と b は消える");
 });
 
-test("Durable Objects：別々の台の受け口が、同じ記憶で同じ番号を 1 回だけ通す。同時に送られても 1 回だけ", async () => {
+test("Durable Objects：別々の台の受信エンドポイントが、同じ記憶で同じ番号を 1 回だけ通す。同時に送られても 1 回だけ", async () => {
   const ns = namespace();
   const dA = createDurableDedupe({ namespace: ns, windowMs: 60_000 });
   const dB = createDurableDedupe({ namespace: ns, windowMs: 60_000 });

@@ -16,7 +16,7 @@ import java.security.interfaces.ECPublicKey
 import java.math.BigInteger
 import java.util.Base64
 
-/** 偽の通信の口。決めた順に返事を返し、届いた要求を覚える */
+/** 偽のトランスポート。決めた順に返事を返し、届いた要求を覚える */
 class FakeTransport(private val replies: MutableList<HttpReply>) : HubTransport {
     val requests = mutableListOf<Pair<Map<String, String>, String>>()
     override fun post(url: URL, headers: Map<String, String>, body: ByteArray): HttpReply {
@@ -56,7 +56,7 @@ class DraftTest {
     }
 
     @Test fun taskIdMakesVersion2AndIsChecked() {
-        // 作業 ID を付けると第2版、付けなければ第1版のまま（規格書 第22章）
+        // 作業 ID を付けるとバージョン 2、付けなければバージョン 1 のまま（規格書 第22章）
         val plain = Json.parse(Draft(Lane.RECORD, "record.a.b", id = "abcdefgh").toJson()) as Map<*, *>
         assertEquals(1L, plain["v"]); assertTrue("tk" !in plain.keys)
         val d = Draft(Lane.RECORD, "record.a.b", id = "abcdefgh", task = "w-Ab12Cd34")
@@ -128,7 +128,7 @@ class UserClientTest {
     }
 }
 
-/** 本物の受け口（TypeScript の swift/Interop/server.ts）との相互の確認。LCH_INTEROP_URL などがあるときだけ動く */
+/** 本物の受信エンドポイント（TypeScript の swift/Interop/server.ts）との相互の確認。LCH_INTEROP_URL などがあるときだけ動く */
 class InteropTest {
     @Test fun androidKeyWithTypeScriptGateway() {
         val base = System.getenv("LCH_INTEROP_URL"); val tok = System.getenv("LCH_INTEROP_TOKEN"); val code = System.getenv("LCH_INTEROP_CODE")
@@ -142,9 +142,9 @@ class InteropTest {
         val r = c.send(Draft(Lane.RECORD, "record.attendance.clockin", body = mapOf("kind" to "in")))
         assertTrue("届かなかった：$r", r is HubSendResult.Delivered)
         assertEquals(mapOf("echo" to mapOf("kind" to "in"), "by" to "swift-user", "co" to "CO_TEST"), (r as HubSendResult.Delivered).body)
-        // 作業 ID を付けた下書きは第2版で届き、作業 ID はそのまま正式な封筒に入る（規格書 第22章）
+        // 作業 ID を付けたドラフトはバージョン 2 で届き、作業 ID はそのまま正式なエンベロープに入る（規格書 第22章）
         val t = c.send(Draft(Lane.RECORD, "record.attendance.clockin", body = mapOf("kind" to "out"), task = "w-K0tl1nTk"))
-        assertTrue("作業 ID の付いた下書きが届かなかった：$t", t is HubSendResult.Delivered)
+        assertTrue("作業 ID の付いたドラフトが届かなかった：$t", t is HubSendResult.Delivered)
         assertEquals(mapOf("echo" to mapOf("kind" to "out"), "by" to "swift-user", "co" to "CO_TEST", "tk" to "w-K0tl1nTk", "v" to 2L), (t as HubSendResult.Delivered).body)
         assertEquals(HubSendResult.Failed(401, "DEVICE_MISSING", 1), HubUserClient("$root/user-device", { tok }).send(Draft(Lane.RECORD, "record.attendance.clockin")))
     }

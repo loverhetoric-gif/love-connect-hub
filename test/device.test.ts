@@ -1,4 +1,4 @@
-// 端末の鍵（規格書 第21章）。WARPHOLE. の取り出せない鍵・ペアリング・Face ID の承認を、利用者の口に取り入れたもの
+// 端末のキー（規格書 第21章）。WARPHOLE. の取り出せないキー・ペアリング・Face ID の承認を、利用者向けエンドポイントに取り入れたもの
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -44,7 +44,7 @@ async function issuer() {
   return { mint, verifier: createTokenVerifier({ issuer: "iss", audience: "app", now: () => T0, jwks: async () => ({ keys: [jwk] }) }) };
 }
 
-// 端末の一覧と合言葉の置き場所（試験用。実際はデータベース・Durable Objects など）
+// 端末の一覧とペアリングコードの置き場所（試験用。実際はデータベース・Durable Objects など）
 function memoryStore() {
   const keys = new Map<string, DeviceKey[]>();
   const codes = new Map<string, number>();
@@ -98,7 +98,7 @@ async function enrolled(s: Awaited<ReturnType<typeof setup>>, use: "device" | "a
   return key;
 }
 
-test("端末の鍵：秘密の部分は取り出せない。公開鍵は 65 バイトの非圧縮形式", async () => {
+test("端末のキー：秘密の部分は取り出せない。公開キーは 65 バイトの非圧縮形式", async () => {
   const key = await createWebDeviceKey();
   assert.equal(key.pair.privateKey.extractable, false);
   assert.equal(key.pub.length, 87);
@@ -107,7 +107,7 @@ test("端末の鍵：秘密の部分は取り出せない。公開鍵は 65 バ�
   await assert.rejects(createWebDeviceKey(ext), /取り出せない/);
 });
 
-test("登録：トークン ＋ 使い捨ての合言葉 ＋ 鍵を持っている証明がそろったときだけ。合言葉は 1 回だけ・5 分で失効", async () => {
+test("登録：トークン ＋ 使い捨てのペアリングコード ＋ キーを持っている証明がそろったときだけ。ペアリングコードは 1 回だけ・5 分で失効", async () => {
   const s = await setup();
   const key = await createWebDeviceKey();
   const c = await issuePairingCode(T0);
@@ -117,7 +117,7 @@ test("登録：トークン ＋ 使い捨ての合言葉 ＋ 鍵を持ってい�
   const body = await pairingRequest(key, { co: "CO_A", by: "emp-1", use: "device", code: c.code });
   // トークンが無い
   assert.equal((await s.enroll(new Request(URL_DEVICE, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }))).status, 401);
-  // 別の鍵の署名（鍵を持っていない）→ 合言葉は使われない
+  // 別のキーの署名（キーを持っていない）→ ペアリングコードは使われない
   const other = await createWebDeviceKey();
   const forged = { ...body, pub: other.pub };
   const f = await s.enroll(post(URL_DEVICE, s.token, forged));
@@ -127,10 +127,10 @@ test("登録：トークン ＋ 使い捨ての合言葉 ＋ 鍵を持ってい�
   const ok = await s.enroll(post(URL_DEVICE, s.token, body));
   assert.equal(ok.status, 200);
   assert.deepEqual(await s.store.keys("CO_A", "emp-1"), [{ pub: key.pub, use: "device" }]);
-  // 同じ合言葉の 2 回目は通らない
+  // 同じペアリングコードの 2 回目は通らない
   const again = await s.enroll(post(URL_DEVICE, s.token, await pairingRequest(other, { co: "CO_A", by: "emp-1", use: "device", code: c.code })));
   assert.equal(((await again.json()) as { code: string }).code, "PAIR_CODE");
-  // 失効した合言葉
+  // 失効したペアリングコード
   const old = await issuePairingCode(T0 - 600_000);
   s.store.putCode("CO_A", "emp-1", old.hash, old.expiresAt);
   const exp = await s.enroll(post(URL_DEVICE, s.token, await pairingRequest(other, { co: "CO_A", by: "emp-1", use: "device", code: old.code })));
@@ -145,7 +145,7 @@ test("登録：トークン ＋ 使い捨ての合言葉 ＋ 鍵を持ってい�
   assert.equal(((await bad.json()) as { code: string }).code, "PAIR_BAD_REQUEST");
 });
 
-test("送るたびの証明：登録した端末の鍵が無ければ、正しいトークンでも送れない", async () => {
+test("送るたびの証明：登録した端末のキーが無ければ、正しいトークンでも送れない", async () => {
   const s = await setup();
   const draft = { v: 1, l: "record", f: "record.attendance.clockin", id: "draft-0001", b: { kind: "in" } };
   // 証明なし（トークンだけ盗まれた状態）
@@ -173,7 +173,7 @@ test("送るたびの証明：登録した端末の鍵が無ければ、正し�
   assert.equal(((await r4.json()) as { code: string }).code, "DEVICE_REPLAY");
 });
 
-test("送るたびの証明：トークン・本文・入口に結び付き、時計のずれは前後 2 分まで", async () => {
+test("送るたびの証明：トークン・本文・エンドポイントに結び付き、時計のずれは前後 2 分まで", async () => {
   const s = await setup();
   const key = await enrolled(s);
   const draft = { v: 1, l: "record", f: "record.attendance.clockin", id: "draft-0003", b: { kind: "in" } };
@@ -184,7 +184,7 @@ test("送るたびの証明：トークン・本文・入口に結び付き、�
   assert.notEqual(token2, s.token);
   const swapped = await s.gateway(post(URL_USER, token2, draft, { [DEVICE_HEADER]: h }));
   assert.equal(((await swapped.json()) as { code: string }).code, "DEVICE_BAD_PROOF");
-  // 別の入口のための証明
+  // 別のエンドポイントのための証明
   const hp = await deviceProofHeader(key, { method: "POST", path: "/lch/v1/other", token: s.token, body, now: T0 });
   assert.equal(((await (await s.gateway(post(URL_USER, s.token, draft, { [DEVICE_HEADER]: hp }))).json()) as { code: string }).code, "DEVICE_BAD_PROOF");
   // 時計のずれ
@@ -196,13 +196,13 @@ test("送るたびの証明：トークン・本文・入口に結び付き、�
   for (const bad of ["v2.x", "v1.a.b.c.d", `v1.${key.pub}.abc.${"A".repeat(22)}.${"A".repeat(86)}`]) {
     assert.equal(((await (await s.gateway(post(URL_USER, s.token, draft, { [DEVICE_HEADER]: bad }))).json()) as { code: string }).code, "DEVICE_BAD_PROOF", bad);
   }
-  // 承認の鍵は、送るたびの証明には使えない
+  // 承認のキーは、送るたびの証明には使えない
   const ap = await enrolled(s, "approve");
   const ha = await deviceProofHeader(ap, { method: "POST", path: "/lch/v1/user", token: s.token, body: JSON.stringify({ ...draft, id: "draft-0004" }), now: T0 });
   assert.equal(((await (await s.gateway(post(URL_USER, s.token, { ...draft, id: "draft-0004" }, { [DEVICE_HEADER]: ha }))).json()) as { code: string }).code, "DEVICE_UNKNOWN");
 });
 
-test("送り口：端末の鍵を渡すと、送り直しのたびに新しい証明を付ける（下書きの番号は同じ）", async () => {
+test("送信クライアント：端末のキーを渡すと、送り直しのたびに新しい証明を付ける（ドラフトの番号は同じ）", async () => {
   const s = await setup();
   const key = await enrolled(s);
   const seen: string[] = [];
@@ -230,7 +230,7 @@ test("送り口：端末の鍵を渡すと、送り直しのたびに新しい�
   assert.equal(s.received.length, 1);
 });
 
-test("承認：本人の承認の鍵で、この封筒の中身に署名したときだけ通る。1 文字でも変えると通らない", async () => {
+test("承認：本人の承認のキーで、このエンベロープの中身に署名したときだけ通る。1 文字でも変えると通らない", async () => {
   const s = await setup();
   const ap = await enrolled(s, "approve");
   const dev = await enrolled(s, "device");
@@ -239,10 +239,10 @@ test("承認：本人の承認の鍵で、この封筒の中身に署名した�
   const approval = await signApproval(ap, env, T0);
   const who = { co: "CO_A", by: "emp-1" };
   assert.deepEqual(await verifyApproval({ env, approval, approver: who, directory: s.store, now: T0 }), { ok: true });
-  // 中身を変えた封筒
+  // 中身を変えたエンベロープ
   const changed = { ...env, b: { kind: "out" } };
   assert.equal((await verifyApproval({ env: changed, approval, approver: who, directory: s.store, now: T0 })).ok, false);
-  // 送るための鍵では承認できない
+  // 送るためのキーでは承認できない
   const byDevice = await signApproval(dev, env, T0);
   assert.equal(((await verifyApproval({ env, approval: byDevice, approver: who, directory: s.store, now: T0 })) as { code: string }).code, "APPROVAL_UNKNOWN");
   // 別の人・別の会社

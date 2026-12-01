@@ -1,6 +1,6 @@
 // 利用者のトークン（JWT）の検査。規格書 第18章。
-// アプリはログインした本人のトークンだけを持ち、署名用・暗号化用の鍵は持たない。
-// 土台はトークンの署名・期限・発行元・宛先を確かめ、本人の ID（sub）を取り出す。
+// アプリはログインした本人のトークンだけを持ち、署名用・暗号化用のキーは持たない。
+// サーバーはトークンの署名・期限・発行元・宛先を確かめ、本人の ID（sub）を取り出す。
 // 標準の Web Crypto だけを使う（外部部品なし）。
 
 import { fromBase64Url } from "./crypto.ts";
@@ -31,7 +31,7 @@ export type TokenResult =
   | { ok: true; claims: TokenClaims }
   | { ok: false; code: TokenCode; message: string };
 
-/** 公開鍵の一覧（JWKS）の 1 件。値はすべて公開してよいもの */
+/** 公開キーの一覧（JWKS）の 1 件。値はすべて公開してよいもの */
 export interface PublicJwk {
   kty: string;
   kid?: string;
@@ -49,17 +49,17 @@ export interface TokenVerifierOptions {
   issuer: string;
   /** 宛先（aud）。トークンの aud に含まれていなければ拒否する */
   audience: string;
-  /** 土台の時計（ミリ秒） */
+  /** サーバーの時計（ミリ秒） */
   now: () => number;
-  /** 公開鍵の一覧を取る（ES256・RS256）。kid の分からない鍵が来たときだけ取り直す */
+  /** 公開キーの一覧を取る（ES256・RS256）。kid の分からないキーが来たときだけ取り直す */
   jwks?: () => Promise<{ keys: PublicJwk[] }>;
-  /** 共通鍵（HS256）。鍵の値は土台（鍵レーン）からだけ受け取る */
+  /** 共通キー（HS256）。キーの値はサーバー（key レーン）からだけ受け取る */
   hsKey?: CryptoKey;
   /** 時計のずれを許す幅（秒、既定 30） */
   skewSec?: number;
   /** トークンの有効期間の上限（秒、既定 3600）。長すぎるトークンは受け付けない */
   maxLifetimeSec?: number;
-  /** 公開鍵の一覧を取り直す最短の間隔（ミリ秒、既定 60 秒） */
+  /** 公開キーの一覧を取り直す最短の間隔（ミリ秒、既定 60 秒） */
   refreshMs?: number;
 }
 
@@ -101,7 +101,7 @@ export function bearerToken(header: string | null): string | undefined {
   return m?.[1];
 }
 
-/** 公開鍵を読み込む。方式と鍵の種類が合わないもの（取り違えの攻撃）は拒否する */
+/** 公開キーを読み込む。方式とキーの種類が合わないもの（取り違えの攻撃）は拒否する */
 async function importPublic(jwk: PublicJwk, alg: "ES256" | "RS256"): Promise<CryptoKey | undefined> {
   if (jwk.alg !== undefined && jwk.alg !== alg) return undefined;
   if (jwk.use !== undefined && jwk.use !== "sig") return undefined;
@@ -121,13 +121,13 @@ async function importPublic(jwk: PublicJwk, alg: "ES256" | "RS256"): Promise<Cry
 }
 
 export function createTokenVerifier(opts: TokenVerifierOptions): TokenVerifier {
-  if (!opts.jwks && !opts.hsKey) throw new Error("公開鍵の一覧（jwks）か共通鍵（hsKey）のどちらかが必要です");
+  if (!opts.jwks && !opts.hsKey) throw new Error("公開キーの一覧（jwks）か共通キー（hsKey）のどちらかが必要です");
   if (!opts.issuer || !opts.audience) throw new Error("発行元（issuer）と宛先（audience）は必須です");
   const skew = opts.skewSec ?? 30;
   const maxLife = opts.maxLifetimeSec ?? 3600;
   const refreshMs = opts.refreshMs ?? 60_000;
 
-  // kid と方式ごとに、読み込んだ公開鍵を覚えておく
+  // kid と方式ごとに、読み込んだ公開キーを覚えておく
   const keys = new Map<string, CryptoKey>();
   let lastFetch = Number.NEGATIVE_INFINITY;
   let loading: Promise<void> | undefined;
@@ -194,9 +194,9 @@ export function createTokenVerifier(opts: TokenVerifierOptions): TokenVerifier {
       } else {
         if (!opts.jwks) return bad("受け付けない署名方式です");
         const kid = header.kid;
-        if (typeof kid !== "string" || kid === "" || kid.length > 256) return bad("鍵の番号（kid）がありません");
+        if (typeof kid !== "string" || kid === "" || kid.length > 256) return bad("キーの番号（kid）がありません");
         const key = await publicKey(alg, kid);
-        if (!key) return bad("知らない鍵で署名されています");
+        if (!key) return bad("知らないキーで署名されています");
         valid =
           alg === "ES256"
             ? sig.byteLength === 64 && (await subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, sig, data))
@@ -216,7 +216,7 @@ export function createTokenVerifier(opts: TokenVerifierOptions): TokenVerifier {
       if (c.iat !== undefined && (typeof c.iat !== "number" || !Number.isFinite(c.iat))) return bad("発行時刻が正しくありません");
       if (c.nbf !== undefined && (typeof c.nbf !== "number" || !Number.isFinite(c.nbf))) return bad("開始時刻が正しくありません");
 
-      // 4. 時刻（土台の時計だけを使う）
+      // 4. 時刻（サーバーの時計だけを使う）
       const nowSec = opts.now() / 1000;
       if (nowSec > c.exp + skew) return { ok: false, code: "TOKEN_EXPIRED", message: "ログインの期限が切れています" };
       if (typeof c.nbf === "number" && nowSec + skew < c.nbf) return bad("まだ使えないトークンです");

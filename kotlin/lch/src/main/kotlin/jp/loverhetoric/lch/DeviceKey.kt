@@ -8,24 +8,24 @@ import java.security.Signature
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 
-// 端末の鍵（規格書 第21章）。WARPHOLE. と同じく、秘密の部分は端末の外へ出さない。
-// 封筒の署名・暗号化には使わない（土台の鍵はアプリに持たせない。第18章）。端末であることの証明と、本人の承認だけに使う。
+// 端末のキー（規格書 第21章）。WARPHOLE. と同じく、秘密の部分は端末の外へ出さない。
+// エンベロープの署名・暗号化には使わない（サーバーのキーはアプリに持たせない。第18章）。端末であることの証明と、本人の承認だけに使う。
 
-/** 端末の鍵 */
+/** 端末のキー */
 interface HubDeviceKey {
-    /** 非圧縮形式 65 バイトの公開鍵 */
+    /** 非圧縮形式 65 バイトの公開キー */
     val publicKeyRaw: ByteArray
 
-    /** r||s の 64 バイトの署名。承認の鍵は、生体認証を済ませてから呼ぶ（AndroidKeystoreDeviceKey.signWithBiometric） */
+    /** r||s の 64 バイトの署名。承認のキーは、生体認証を済ませてから呼ぶ（AndroidKeystoreDeviceKey.signWithBiometric） */
     fun sign(message: ByteArray): ByteArray
 }
 
-/** 公開鍵の base64url（87 字） */
+/** 公開キーの base64url（87 字） */
 val HubDeviceKey.publicKey: String get() = b64u(publicKeyRaw)
 
 internal fun sha256Hex(b: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
-/** EC の公開鍵を 65 バイトの非圧縮形式にする */
+/** EC の公開キーを 65 バイトの非圧縮形式にする */
 internal fun uncompressed(pub: ECPublicKey): ByteArray {
     fun fixed(n: BigInteger): ByteArray {
         val b = n.toByteArray()
@@ -66,7 +66,7 @@ fun derToRaw(der: ByteArray): ByteArray {
     return out
 }
 
-/** ソフトウェアの端末の鍵（試験用・金庫の無い環境用）。本番の Android では AndroidKeystoreDeviceKey を使う */
+/** ソフトウェアの端末のキー（テスト用・セキュアハードウェアの無い環境用）。本番の Android では AndroidKeystoreDeviceKey を使う */
 class SoftwareDeviceKey : HubDeviceKey {
     private val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
     private val priv: PrivateKey = pair.private
@@ -83,7 +83,7 @@ fun hubDeviceProof(key: HubDeviceKey, method: String, path: String, token: Strin
     return "v1.$pub.$now.$nonce.${b64u(key.sign(msg.toByteArray()))}"
 }
 
-/** 登録の文（src/device.ts の pairingMessage と同じ）。承認の鍵は、この文を signWithBiometric で署名する */
+/** 登録の文（src/device.ts の pairingMessage と同じ）。承認のキーは、この文を signWithBiometric で署名する */
 fun hubPairingMessage(pub: String, co: String, by: String, use: String, code: String): ByteArray {
     require(use == "device" || use == "approve") { "use は device か approve です" }
     return listOf("lch-pair-v1", co, by, use, pub, sha256Hex(code.toByteArray())).joinToString("\n").toByteArray()
@@ -93,15 +93,15 @@ fun hubPairingMessage(pub: String, co: String, by: String, use: String, code: St
 fun hubPairingRequest(pub: String, use: String, code: String, signature: ByteArray): Map<String, String> =
     linkedMapOf("pub" to pub, "use" to use, "code" to code, "sig" to b64u(signature))
 
-/** 登録の本文（送るための鍵用。code は別の画面の QR などで受け取った使い捨ての合言葉）。src/device.ts の pairingRequest と同じ */
+/** 登録の本文（送るためのキー用。code は別の画面の QR などで受け取った使い捨てのペアリングコード）。src/device.ts の pairingRequest と同じ */
 fun hubPairingRequest(key: HubDeviceKey, co: String, by: String, use: String, code: String): Map<String, String> {
     val pub = key.publicKey
     return hubPairingRequest(pub, use, code, key.sign(hubPairingMessage(pub, co, by, use, code)))
 }
 
 /**
- * 承認の文（src/device.ts の approvalMessage と同じ）。canonicalEnvelopeHash は、封筒（sig を除く）の正規化 JSON の SHA-256（16 進）。
- * 承認する封筒は土台から受け取り、ハッシュも土台が示したものを、画面に中身を見せたうえで使う。
+ * 承認の文（src/device.ts の approvalMessage と同じ）。canonicalEnvelopeHash は、エンベロープ（sig を除く）の正規化 JSON の SHA-256（16 進）。
+ * 承認するエンベロープはサーバーから受け取り、ハッシュもサーバーが示したものを、画面に中身を見せたうえで使う。
  */
 fun hubApprovalMessage(co: String, envelopeId: String, canonicalEnvelopeHash: String, ts: Long): ByteArray =
     listOf("lch-approve-v1", co, envelopeId, canonicalEnvelopeHash, ts.toString()).joinToString("\n").toByteArray()

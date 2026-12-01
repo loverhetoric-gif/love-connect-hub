@@ -17,35 +17,35 @@ import java.security.spec.ECGenParameterSpec
 import java.util.concurrent.Executor
 
 /**
- * Android Keystore の端末の鍵（規格書 第21章）。秘密の部分は Keystore の外へ出ない。StrongBox（専用の金庫の部品）があればそこに作る。
+ * Android Keystore の端末のキー（規格書 第21章）。秘密の部分は Keystore の外へ出ない。StrongBox（専用のセキュアハードウェア）があればそこに作る。
  *
- * - 送るための鍵（use = device）：生体認証は求めない。端末の画面ロックが外れているときだけ使える
- * - 承認の鍵（use = approve）：署名のたびに、クラス 3（強い）の生体認証（指紋・顔・虹彩）を求める。PIN・パターンでは代われない。
- *   指紋・顔を登録し直すと鍵は使えなくなる（そのときは新しく作って登録し直す）
+ * - 送るためのキー（use = device）：生体認証は求めない。端末の画面ロックが外れているときだけ使える
+ * - 承認のキー（use = approve）：署名のたびに、クラス 3（強い）の生体認証（指紋・顔・虹彩）を求める。PIN・パターンでは代われない。
+ *   指紋・顔を登録し直すとキーは使えなくなる（そのときは新しく作って登録し直す）
  *
- * 鍵は本当に無いときだけ作る。あるのに読めないときは作り直さずに止まる（作り直すと登録が外れる。WARPHOLE. の決まりと同じ）。
+ * キーは本当に無いときだけ作る。あるのに読めないときは作り直さずに止まる（作り直すと登録が外れる。WARPHOLE. の決まりと同じ）。
  */
 class AndroidKeystoreDeviceKey private constructor(val alias: String, val use: String) : HubDeviceKey {
     private fun entry(): KeyStore.PrivateKeyEntry =
-        keystore().getEntry(alias, null) as? KeyStore.PrivateKeyEntry ?: throw IllegalStateException("端末の鍵を読めません（作り直しはしません）")
+        keystore().getEntry(alias, null) as? KeyStore.PrivateKeyEntry ?: throw IllegalStateException("端末のキーを読めません（作り直しはしません）")
 
     override val publicKeyRaw: ByteArray get() = uncompressed(entry().certificate.publicKey as ECPublicKey)
 
     /**
-     * 鍵の証明書の鎖（規格書 第21章）。鍵の証明書が先頭、Google の根が最後。base64url の DER の並び。
-     * 登録の本文の att に { "platform": "android", "chain": [...] } として入れる。土台は verifyAndroidAttestation で確かめる
+     * キーの証明書チェーン（規格書 第21章）。キーの証明書が先頭、Google のルート証明書が最後。base64url の DER の並び。
+     * 登録の本文の att に { "platform": "android", "chain": [...] } として入れる。サーバーは verifyAndroidAttestation で確かめる
      */
     fun attestationChain(): List<String> =
-        keystore().getCertificateChain(alias)?.map { b64u(it.encoded) } ?: throw IllegalStateException("鍵の証明書がありません")
+        keystore().getCertificateChain(alias)?.map { b64u(it.encoded) } ?: throw IllegalStateException("キーの証明書がありません")
 
-    /** 送るための鍵の署名。承認の鍵は signWithBiometric を使う（生体認証なしでは Keystore が断る） */
+    /** 送るためのキーの署名。承認のキーは signWithBiometric を使う（生体認証なしでは Keystore が断る） */
     override fun sign(message: ByteArray): ByteArray {
-        check(use == "device") { "承認の鍵は signWithBiometric で署名します" }
+        check(use == "device") { "承認のキーは signWithBiometric で署名します" }
         return derToRaw(Signature.getInstance(ALG).apply { initSign(entry().privateKey); update(message) }.sign())
     }
 
     /**
-     * 承認の鍵の署名。BiometricPrompt で本人を確かめてから、その場で署名する（鍵の使用は、この 1 回の認証に結び付く）。
+     * 承認のキーの署名。BiometricPrompt で本人を確かめてから、その場で署名する（キーの使用は、この 1 回の認証に結び付く）。
      * 結果は executor の上で onResult に返す。取り消し・失敗は Result.failure。
      */
     fun signWithBiometric(
@@ -86,7 +86,7 @@ class AndroidKeystoreDeviceKey private constructor(val alias: String, val use: S
         private const val ALG = "SHA256withECDSA"
         private fun keystore(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
-        /** この端末に強い生体認証があり、登録されているか（承認の鍵を作る前に確かめる） */
+        /** この端末に強い生体認証があり、登録されているか（承認のキーを作る前に確かめる） */
         fun canUseBiometric(activity: Activity): Boolean =
             activity.getSystemService(BiometricManager::class.java)?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
 
@@ -94,14 +94,14 @@ class AndroidKeystoreDeviceKey private constructor(val alias: String, val use: S
         fun hasStrongBox(activity: Activity): Boolean = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
 
         /**
-         * 読み込む。無いときだけ作る。use は device（送るための鍵）か approve（承認の鍵）。
-         * 同じ名前の鍵があるのに読めないときは、作り直さずに例外にする
+         * 読み込む。無いときだけ作る。use は device（送るためのキー）か approve（承認のキー）。
+         * 同じ名前のキーがあるのに読めないときは、作り直さずに例外にする
          */
         fun loadOrCreate(alias: String, use: String, attestationChallenge: ByteArray? = null): AndroidKeystoreDeviceKey {
             require(use == "device" || use == "approve") { "use は device か approve です" }
             val ks = keystore()
             if (ks.containsAlias(alias)) {
-                if (ks.getEntry(alias, null) !is KeyStore.PrivateKeyEntry) throw IllegalStateException("端末の鍵を読めません（作り直しはしません）")
+                if (ks.getEntry(alias, null) !is KeyStore.PrivateKeyEntry) throw IllegalStateException("端末のキーを読めません（作り直しはしません）")
                 return AndroidKeystoreDeviceKey(alias, use)
             }
             try {
@@ -112,7 +112,7 @@ class AndroidKeystoreDeviceKey private constructor(val alias: String, val use: S
             return AndroidKeystoreDeviceKey(alias, use)
         }
 
-        /** 鍵の証明書に入れる問いかけ（src/attestation.ts の attestationChallenge と同じ）。会社と本人に結び付ける */
+        /** キーの証明書に入れるチャレンジ（src/attestation.ts の attestationChallenge と同じ）。会社と本人に結び付ける */
         fun attestationChallenge(co: String, by: String): ByteArray =
             java.security.MessageDigest.getInstance("SHA-256").digest("lch-attest-v1\n$co\n$by".toByteArray())
 

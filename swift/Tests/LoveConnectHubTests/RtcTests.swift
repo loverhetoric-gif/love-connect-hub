@@ -2,7 +2,7 @@ import XCTest
 @testable import LoveConnectHub
 
 #if canImport(CryptoKit)
-/// 映像・音声のリアルタイム通信（規格書 第23章）。TypeScript 版と同じ決まりか、TypeScript が署名した見本で確かめる
+/// 映像・音声のリアルタイム通信（規格書 第23章）。TypeScript 実装と同じ決まりか、TypeScript が署名したサンプルで確かめる
 final class RtcTests: XCTestCase {
     private func vector() throws -> [String: JSONValue] {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../test/vectors/rtc.json")
@@ -36,7 +36,7 @@ final class RtcTests: XCTestCase {
         let now = int(v["now"]) + 1000
         let keys: [String] = { if case let .array(a)? = v["approverKeys"] { return a.map { str($0) } }; return [] }()
         XCTAssertEqual(HubRtc.verifyControlGrant(obj(v["grant"]), approverKeys: keys, supporter: str(v["supporter"]), sid: "sid-vector01", now: now), HubRtc.Grant(scope: "point", until: int(v["now"]) + 600_000))
-        XCTAssertNil(HubRtc.verifyControlGrant(obj(v["grant"]), approverKeys: [], supporter: str(v["supporter"]), sid: "sid-vector01", now: now), "承認の鍵の一覧に無い")
+        XCTAssertNil(HubRtc.verifyControlGrant(obj(v["grant"]), approverKeys: [], supporter: str(v["supporter"]), sid: "sid-vector01", now: now), "承認のキーの一覧に無い")
         XCTAssertNil(HubRtc.verifyControlGrant(obj(v["grant"]), approverKeys: keys, supporter: str(v["supporter"]), sid: "sid-vector01", now: now + 700_000), "期限切れ")
     }
 

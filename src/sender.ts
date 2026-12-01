@@ -1,6 +1,6 @@
-// 送り口（全レーン共通）。規格書 第12章。
+// 送信クライアント（全レーン共通）。規格書 第12章。
 // 番号・時刻・既定の機密度を付け、極秘の本文は暗号化し、署名してから、
-// 自分で検査を通す。規格に合わない封筒は送る前に止める。
+// 自分で検査を通す。規格に合わないエンベロープは送る前に止める。
 
 import { type Envelope, checkEnvelope } from "./envelope.ts";
 import { type Classification, type LaneName, LANES, versionFor } from "./lanes.ts";
@@ -11,11 +11,11 @@ export interface SenderOptions {
   co: string;
   /** 送り手の ID */
   by: string;
-  /** 土台の時計（ミリ秒） */
+  /** サーバーの時計（ミリ秒） */
   now: () => number;
-  /** 署名用の鍵。あれば必ず署名する（機密以上は必須） */
+  /** 署名用のキー。あれば必ず署名する（機密以上は必須） */
   signingKey?: CryptoKey;
-  /** 暗号化用の鍵。極秘の本文を送るときは必須 */
+  /** 暗号化用のキー。極秘の本文を送るときは必須 */
   sealKey?: CryptoKey;
   /** 一意の番号の作り方（既定：乱数 16 バイト） */
   newId?: () => string;
@@ -35,7 +35,7 @@ export interface SendInput {
   bv?: number;
   /** 番号を自分で決めるとき（分割の送信など） */
   id?: string;
-  /** 作業 ID（第22章）。付けると第2版の封筒になる。付けなければ第1版のまま */
+  /** 作業 ID（第22章）。付けるとバージョン 2 のエンベロープになる。付けなければバージョン 1 のまま */
   tk?: string;
 }
 
@@ -55,7 +55,7 @@ export function randomId(): string {
 }
 
 export interface Sender {
-  /** 封筒を作る。返した封筒は、そのまま送ってよい */
+  /** エンベロープを作る。返したエンベロープは、そのまま送ってよい */
   make(lane: LaneName, f: string, input?: SendInput): Promise<Envelope>;
 }
 
@@ -70,7 +70,7 @@ export function createSender(opts: SenderOptions): Sender {
       }
       if (input.b !== undefined) {
         if (c === 3) {
-          if (!opts.sealKey) throw new SendError("NO_SEAL_KEY", "e", "極秘の本文を送るには暗号化用の鍵が必要です");
+          if (!opts.sealKey) throw new SendError("NO_SEAL_KEY", "e", "極秘の本文を送るには暗号化用のキーが必要です");
           env.e = "A256GCM";
           env.b = await sealBody(env, JSON.stringify(input.b), opts.sealKey);
         } else {
@@ -78,7 +78,7 @@ export function createSender(opts: SenderOptions): Sender {
         }
       }
       if (opts.signingKey) env = await signEnvelope(env, opts.signingKey);
-      else if (c >= 2) throw new SendError("NO_SIGNING_KEY", "sig", "機密以上を送るには署名用の鍵が必要です");
+      else if (c >= 2) throw new SendError("NO_SIGNING_KEY", "sig", "機密以上を送るには署名用のキーが必要です");
       const r = checkEnvelope(env);
       if (!r.ok) throw new SendError(r.code, r.field, r.message);
       return env;

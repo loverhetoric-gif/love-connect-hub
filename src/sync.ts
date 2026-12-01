@@ -1,5 +1,5 @@
-// 同期：版の照合と、ぶつかった変更のまとめ。規格書 第15章。
-// 書き手は元の版（bv）を添える。今の版と同じなら書き込み、版を 1 つ上げる。
+// 同期：バージョンの照合と、ぶつかった変更のまとめ。規格書 第15章。
+// 書き手は元のバージョン（bv）を添える。今のバージョンと同じなら書き込み、バージョンを 1 つ上げる。
 // 違えば、元の中身・相手の中身・自分の中身を項目ごとに比べ、
 // 片方だけが変えた項目は自動でまとめ、両方が別の値に変えた項目だけを「ぶつかり」として返す。
 
@@ -9,7 +9,7 @@ export type VersionCheck =
   | { ok: true; next: number }
   | { ok: false; code: "VERSION_CONFLICT"; current: number };
 
-/** 元の版が今の版と同じか確かめる */
+/** 元のバージョンが今のバージョンと同じか確かめる */
 export function checkVersion(current: number, bv: number | undefined): VersionCheck {
   if (bv === undefined || bv !== current) return { ok: false, code: "VERSION_CONFLICT", current };
   return { ok: true, next: current + 1 };

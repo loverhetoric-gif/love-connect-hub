@@ -1,18 +1,18 @@
 # LOVE connect HUB
 
-LOVE rhetoric 共通の HUB 規格。どんな種類のデータでも、8 本のレーンと共通の封筒で、同じ作法で出し入れする。
+LOVE rhetoric 共通の HUB 規格。どんな種類のデータでも、8 本のレーンと共通のエンベロープで、同じ作法で出し入れする。
 
 - 規格の正本：[`docs/規格.md`](docs/規格.md)
 - 追求すること：機密性 → レスポンス → 速度 → 軽さ
-- 基本の決まり：作業ひとつひとつに作業 ID（`w-` ＋ 英数字 8 文字）を付け、道具・アプリのあいだで相互に分け合う。先に出した方を、もう片方が引用する（規格書 第22章）
+- 基本の決まり：作業ひとつひとつに作業 ID（`w-` ＋ 英数字 8 文字）を付け、ツール・アプリのあいだで相互に分け合う。先に出した方を、もう片方が引用する（規格書 第22章）
 
 ## 8 本のレーン
 
-レーンごとの版と更新履歴は [`lanes.json`](lanes.json)（変更履歴の「対象のレーン」から `npm run lanes` で作る。Rhetoric Studio が読む）。
+レーンごとのバージョンと更新履歴は [`lanes.json`](lanes.json)（変更履歴の「対象のレーン」から `npm run lanes` で作る。Rhetoric Studio が読む）。
 
 | レーン | 流れるもの |
 |---|---|
-| 鍵 `key` | API キー・トークン・本人確認（値は流さず、置き場所だけ） |
+| キー `key` | API キー・トークン・本人確認（値は流さず、置き場所だけ） |
 | ストリーミング `stream` | 配信・録音・センサー・ログ |
 | 同期 `sync` | 共同編集・チャット・端末間の同期 |
 | API `api` | 外部サービスとのやり取り |
@@ -23,14 +23,14 @@ LOVE rhetoric 共通の HUB 規格。どんな種類のデータでも、8 本�
 
 ## アプリからの送信（本人確認）
 
-アプリ（iPhone・Android・Web）には署名用・暗号化用の鍵を持たせません。ログインのトークン付きで「下書き」を送り、土台が本人を確かめてから正式な封筒にします（規格書 第18章）。
+アプリ（iPhone・Android・Web）には署名用・暗号化用のキーを持たせません。ログインのトークン付きで「ドラフト」を送り、サーバーが本人を確かめてから正式なエンベロープにします（規格書 第18章）。
 
 ## 使い方
 
 ```ts
 import { checkEnvelope, signEnvelope, verifyEnvelope } from "love-connect-hub";
 
-const r = checkEnvelope(受け取った封筒, { formats: { record: new Set(["record.nsc.attendance"]) } });
+const r = checkEnvelope(受け取ったエンベロープ, { formats: { record: new Set(["record.nsc.attendance"]) } });
 if (!r.ok) return 拒否(r.code, r.message);
 ```
 

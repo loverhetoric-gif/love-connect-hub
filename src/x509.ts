@@ -1,5 +1,5 @@
-// X.509 の証明書を読み、署名を確かめる小さな部品（鍵の証明書のため。規格書 第21章）。外部部品なし（Web Crypto だけ）。
-// Android の鍵の証明書（attestation.ts）と Apple の App Attest（appattest.ts）で共通に使う。
+// X.509 の証明書を読み、署名を確かめる小さな部品（キーの証明書のため。規格書 第21章）。外部部品なし（Web Crypto だけ）。
+// Android のキーの証明書（attestation.ts）と Apple の App Attest（appattest.ts）で共通に使う。
 
 import { DerError, derBits, derChildren, derIntHex, derOid, derTime, expectTag, parseDer } from "./asn1.ts";
 
@@ -20,7 +20,7 @@ export function parseCert(raw: Uint8Array): Cert {
   const [tbsD, algD, sigD] = derChildren(expectTag(parseDer(raw), 16));
   const tbs = derChildren(expectTag(tbsD, 16));
   let k = 0;
-  if (tbs[0] && tbs[0].cls === 2 && tbs[0].tag === 0) k++; // 版
+  if (tbs[0] && tbs[0].cls === 2 && tbs[0].tag === 0) k++; // バージョン
   const serial = derIntHex(tbs[k++]!);
   k++; // 署名の方式（外側と同じもの）
   k++; // 発行者
@@ -92,7 +92,7 @@ type Subtle = {
 };
 const subtle = globalThis.crypto.subtle as unknown as Subtle;
 
-/** child の署名を、issuer の公開鍵で確かめる */
+/** child の署名を、issuer の公開キーで確かめる */
 export async function signedBy(child: Cert, issuer: Cert): Promise<boolean> {
   const alg = SIG_ALGS[child.sigAlg];
   if (!alg) return false;
@@ -112,7 +112,7 @@ export async function signedBy(child: Cert, issuer: Cert): Promise<boolean> {
 }
 
 
-/** 証明書の鎖（先頭が葉・最後が根）の有効期間と署名を確かめる。根は自分で署名している */
+/** 証明書チェーン（先頭がリーフ証明書・最後がルート証明書）の有効期間と署名を確かめる。ルート証明書は自分で署名している */
 export async function verifyChain(certs: readonly Cert[], now: number): Promise<"ok" | "time" | "signature"> {
   for (let i = 0; i < certs.length; i++) {
     const c = certs[i]!;
@@ -122,7 +122,7 @@ export async function verifyChain(certs: readonly Cert[], now: number): Promise<
   return "ok";
 }
 
-/** P-256 の公開鍵の SubjectPublicKeyInfo から、65 バイトの非圧縮形式を取り出す。P-256 でなければ undefined */
+/** P-256 の公開キーの SubjectPublicKeyInfo から、65 バイトの非圧縮形式を取り出す。P-256 でなければ undefined */
 export function p256PublicKeyOf(c: Cert): Uint8Array | undefined {
   if (c.spkiAlg !== "1.2.840.10045.2.1" || c.spkiCurve !== "1.2.840.10045.3.1.7") return undefined;
   const [, bitsD] = derChildren(parseDer(c.spki));

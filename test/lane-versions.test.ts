@@ -11,7 +11,7 @@ test("lanes.json は変更履歴から作った内容と一致する（npm run l
   assert.deepEqual(file, JSON.parse(JSON.stringify(currentLanes())));
 });
 
-test("全レーンの版と履歴がそろい、レーンの版はいちばん新しい履歴の版と同じ", () => {
+test("全レーンのバージョンと履歴がそろい、レーンのバージョンはいちばん新しい履歴のバージョンと同じ", () => {
   const f = currentLanes();
   assert.deepEqual(f.lanes.map((l) => l.name), [...LANE_NAMES]);
   for (const l of f.lanes) {
@@ -21,12 +21,12 @@ test("全レーンの版と履歴がそろい、レーンの版はいちばん�
   }
 });
 
-test("規格版が上がった版は x.0.0、対象外のレーンは版が変わらない、3 つ目だけの版は 3 つ目を上げる", () => {
+test("規格バージョンが上がったバージョンは x.0.0、対象外のレーンはバージョンが変わらない、3 つ目だけのバージョンは 3 つ目を上げる", () => {
   const f = buildLanes(LOG([
-    "## 2.0.1（2026-01-04）\n\n- 対象のレーン：鍵（`key`）\n- 直した",
-    "## 2.0.0（2026-01-03）\n\n- 対象のレーン：全レーン\n- 第2版",
+    "## 2.0.1（2026-01-04）\n\n- 対象のレーン：キー（`key`）\n- 直した",
+    "## 2.0.0（2026-01-03）\n\n- 対象のレーン：全レーン\n- バージョン 2",
     "## 1.1.0（2026-01-02）\n\n- 対象のレーン：メディア（`media`）・AI（`ai`）\n- 分割",
-    "## 1.0.0（2026-01-01）\n\n- 対象のレーン：全レーン\n- **第1版**",
+    "## 1.0.0（2026-01-01）\n\n- 対象のレーン：全レーン\n- **バージョン 1**",
   ].join("\n\n")), "2.0.1");
   const v = Object.fromEntries(f.lanes.map((l) => [l.name, l.version]));
   assert.equal(v.key, "2.0.1");
@@ -34,10 +34,10 @@ test("規格版が上がった版は x.0.0、対象外のレーンは版が変�
   assert.equal(v.record, "2.0.0");
   const media = f.lanes.find((l) => l.name === "media")!;
   assert.deepEqual(media.history.map((h) => [h.version, h.package, h.common]), [["2.0.0", "2.0.0", true], ["1.1.0", "1.1.0", false], ["1.0.0", "1.0.0", true]]);
-  assert.equal(media.history[2]!.summary, "第1版");
+  assert.equal(media.history[2]!.summary, "バージョン 1");
 });
 
-test("対象のレーンが無い・知らないレーン・本体の版と食い違いは止める", () => {
+test("対象のレーンが無い・知らないレーン・本体のバージョンと食い違いは止める", () => {
   assert.throws(() => parseChangelog(LOG("## 1.0.0（2026-01-01）\n\n- 作った")), /対象のレーン/);
   assert.throws(() => parseChangelog(LOG("## 1.0.0（2026-01-01）\n\n- 対象のレーン：謎（`nazo`）\n- 作った")), /知らない名前/);
   assert.throws(() => buildLanes(LOG("## 1.0.0（2026-01-01）\n\n- 対象のレーン：全レーン\n- 作った"), "1.1.0"), /package.json/);

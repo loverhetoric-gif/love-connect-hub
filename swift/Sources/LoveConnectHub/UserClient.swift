@@ -3,12 +3,12 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// 通信の口（差し替えられる。テストでは偽物を使う）
+/// トランスポート（差し替えられる。テストでは偽物を使う）
 public protocol HubTransport: Sendable {
     func post(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
 }
 
-/// 標準の URLSession を使う通信の口。転送（リダイレクト）は追わない
+/// 標準の URLSession を使うトランスポート。転送（リダイレクト）は追わない
 public struct URLSessionTransport: HubTransport {
     public init() {}
     public func post(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
@@ -22,9 +22,9 @@ public struct URLSessionTransport: HubTransport {
 public enum HubSendResult: Sendable, Equatable {
     /// 届いた。duplicate は、前の送信がすでに届いていたとき
     case delivered(id: String, at: Int?, body: JSONValue?, duplicate: Bool, attempts: Int)
-    /// 断られた・届かなかった。code は土台の拒否の名前（分かるとき）
+    /// 断られた・届かなかった。code はサーバーの拒否の名前（分かるとき）
     case failed(status: Int, code: String?, attempts: Int)
-    /// 送る前に止めた（下書きの誤り）
+    /// 送る前に止めた（ドラフトの誤り）
     case invalid(DraftError)
 }
 
@@ -49,8 +49,8 @@ private struct Reply: Decodable {
     var b: JSONValue?
 }
 
-/// アプリ側の送り口（規格書 第18章）。src/user.ts の createUserClient と同じ動きにする。
-/// - 署名用・暗号化用の鍵は持たない。ログインのトークンだけを付ける
+/// アプリ側の送信クライアント（規格書 第18章）。src/user.ts の createUserClient と同じ動きにする。
+/// - 署名用・暗号化用のキーは持たない。ログインのトークンだけを付ける
 /// - 一時的な失敗だけを、同じ番号でやり直す
 /// - 期限切れ（TOKEN_EXPIRED）のときだけ、トークンを取り直して一度だけ送り直す
 /// - 受け取り済み（409 DUPLICATE）は、届いたものとして扱う
@@ -64,7 +64,7 @@ public final class HubUserClient: Sendable {
     private let sleep: @Sendable (Int) async -> Void
     private let random: @Sendable () -> Double
     private let now: @Sendable () -> Int
-    /// 送るたびの証明を作る（端末の鍵を渡したときだけ。規格書 第21章）
+    /// 送るたびの証明を作る（端末のキーを渡したときだけ。規格書 第21章）
     private let proof: (@Sendable (_ token: String, _ body: Data, _ now: Int) throws -> String)?
 
     public init(
@@ -84,7 +84,7 @@ public final class HubUserClient: Sendable {
     }
 
     #if canImport(CryptoKit)
-    /// 端末の鍵つき（規格書 第21章）。送るたびに、トークンと本文に結び付いた端末の証明（lch-device）を付ける
+    /// 端末のキーつき（規格書 第21章）。送るたびに、トークンと本文に結び付いた端末の証明（lch-device）を付ける
     public init(
         url: URL, token: @escaping TokenProvider, device: HubDeviceKey, transport: HubTransport = URLSessionTransport(), retry: RetryPolicy = RetryPolicy(),
         sleep: @escaping @Sendable (Int) async -> Void = { ms in try? await Task.sleep(nanoseconds: UInt64(ms) * 1_000_000) },
@@ -102,7 +102,7 @@ public final class HubUserClient: Sendable {
         self.proof = { token, body, now in try hubDeviceProof(key: device, method: "POST", path: path, token: token, body: body, now: now) }
     }
 
-    /// 端末を登録する（規格書 第21章）。code は別の画面の QR などで受け取った使い捨ての合言葉。co・by はログインした本人のもの
+    /// 端末を登録する（規格書 第21章）。code は別の画面の QR などで受け取った使い捨てのペアリングコード。co・by はログインした本人のもの
     public static func enroll(
         url: URL, token: String, device: HubDeviceKey, co: String, by: String, use: String = "device", code: String,
         attestation: [String: String]? = nil,
@@ -112,7 +112,7 @@ public final class HubUserClient: Sendable {
         guard url.scheme == "https" || ((host == "localhost" || host == "127.0.0.1") && url.scheme == "http") else {
             return .invalid(DraftError(code: "INSECURE_URL", field: "url", message: "送り先は https にしてください"))
         }
-        // 鍵の証明（HubAppAttest.attestation の結果）を添えるときは att に入れる
+        // キーの証明（HubAppAttest.attestation の結果）を添えるときは att に入れる
         var request: [String: Any] = (try? hubPairingRequest(key: device, co: co, by: by, use: use, code: code)) ?? [:]
         if let attestation { request["att"] = attestation }
         guard !request.isEmpty, let body = try? JSONSerialization.data(withJSONObject: request) else {
@@ -139,7 +139,7 @@ public final class HubUserClient: Sendable {
         let enc = JSONEncoder()
         enc.outputFormatting = [.withoutEscapingSlashes]
         guard let body = try? enc.encode(draft) else {
-            return .invalid(DraftError(code: "BAD_JSON", field: "", message: "下書きを JSON にできません"))
+            return .invalid(DraftError(code: "BAD_JSON", field: "", message: "ドラフトを JSON にできません"))
         }
         let dl = draft.dl ?? draft.l.profile.deadlineMs
         let deadline = dl > 0 ? now() + dl : nil
@@ -160,7 +160,7 @@ public final class HubUserClient: Sendable {
                     req.setValue("application/json", forHTTPHeaderField: "content-type")
                     let tok = try await token(refreshed)
                     req.setValue("Bearer \(tok)", forHTTPHeaderField: "authorization")
-                    // 端末の証明は、送り直しのたびに新しい時刻・番号で作り直す（下書きの番号は同じ）
+                    // 端末の証明は、送り直しのたびに新しい時刻・番号で作り直す（ドラフトの番号は同じ）
                     if let proof { req.setValue(try proof(tok, body, now()), forHTTPHeaderField: "lch-device") }
                     req.httpBody = body
                     let (data, res) = try await transport.post(req)

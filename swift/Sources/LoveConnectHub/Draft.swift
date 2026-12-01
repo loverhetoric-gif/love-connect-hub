@@ -1,14 +1,14 @@
 import Foundation
 
-/// 下書き（規格書 第18章）。アプリが送るもの。
-/// 会社（co）・送り手（by）・時刻（at）・署名（sig）・暗号方式（e）は土台が付けるので、この型には無い。
+/// ドラフト（規格書 第18章）。アプリが送るもの。
+/// 会社（co）・送り手（by）・時刻（at）・署名（sig）・暗号方式（e）はサーバーが付けるので、この型には無い。
 public struct Draft: Codable, Sendable, Equatable {
     public var v: Int
     public var l: Lane
     public var f: String
     /// 一意の番号。やり直しでも同じ番号を使う（二重の実行を防ぐ）
     public var id: String
-    /// 作業 ID（w- ＋ 英数字 8 文字。規格書 第22章）。ほかの道具・アプリと相互に分け合う
+    /// 作業 ID（w- ＋ 英数字 8 文字。規格書 第22章）。ほかのツール・アプリと相互に分け合う
     public var tk: String?
     public var c: Classification?
     public var dl: Int?
@@ -34,7 +34,7 @@ public struct Draft: Codable, Sendable, Equatable {
     }
 }
 
-/// 送る前に見つけた誤り。土台の拒否の名前と同じ名前を使う
+/// 送る前に見つけた誤り。サーバーの拒否の名前と同じ名前を使う
 public struct DraftError: Error, Sendable, Equatable {
     public let code: String
     public let field: String
@@ -64,16 +64,16 @@ private let hashPattern = "[0-9a-f]{64}"
 public let taskIdPattern = "w-[0-9A-Za-z]{8}"
 
 extension Draft {
-    /// 送る前の検査。土台でも同じ検査をするが、通らないものは送らずに止める（通信と待ち時間を無駄にしない）
+    /// 送る前の検査。サーバーでも同じ検査をするが、通らないものは送らずに止める（通信と待ち時間を無駄にしない）
     public func check() -> DraftError? {
         func no(_ code: String, _ field: String, _ msg: String) -> DraftError { DraftError(code: code, field: field, message: msg) }
         let p = l.profile
-        if !specVersions.contains(v) { return no("BAD_VERSION", "v", "対応していない規格版です") }
+        if !specVersions.contains(v) { return no("BAD_VERSION", "v", "対応していない規格バージョンです") }
         if let tk {
-            if v < 2 { return no("UNKNOWN_FIELD", "tk", "作業 ID（tk）は第2版の下書きだけに付けられます") }
+            if v < 2 { return no("UNKNOWN_FIELD", "tk", "作業 ID（tk）はバージョン 2 のドラフトだけに付けられます") }
             if !whole(tk, taskIdPattern) { return no("BAD_FIELD", "tk", "作業 ID は w- と英数字 8 文字です（例 w-a1B2c3D4）") }
         }
-        if l == .key { return no("LANE_NOT_ALLOWED", "l", "このレーンは利用者の口から使えません") }
+        if l == .key { return no("LANE_NOT_ALLOWED", "l", "このレーンは利用者向けエンドポイントから使えません") }
         if !whole(f, formatPattern) || !f.hasPrefix("\(l.rawValue).") {
             return no("BAD_FIELD", "f", "形式の名前が正しくありません（レーン名.ハブID.名前）")
         }

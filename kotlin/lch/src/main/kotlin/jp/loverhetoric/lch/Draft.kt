@@ -3,13 +3,13 @@ package jp.loverhetoric.lch
 import java.security.SecureRandom
 import java.util.Base64
 
-// 8 本のレーンと下書き（規格書 第3章・第18章）。src/lanes.ts・swift/ と同じ値を保つ。
+// 8 本のレーンとドラフト（規格書 第3章・第18章）。src/lanes.ts・swift/ と同じ値を保つ。
 
-/** いちばん新しい規格版。第2版で作業 ID（tk）を足した（規格書 第22章） */
+/** いちばん新しい規格バージョン。バージョン 2 で作業 ID（tk）を足した（規格書 第22章） */
 const val SPEC_VERSION = 2
-/** 受け付ける規格版 */
+/** 受け付ける規格バージョン */
 val SPEC_VERSIONS = setOf(1, 2)
-/** 作業 ID を運ぶときの規格版。作業 ID の無い下書きは第1版のまま送る（第1版だけの土台にも届くように） */
+/** 作業 ID を運ぶときの規格バージョン。作業 ID の無いドラフトはバージョン 1 のまま送る（バージョン 1 だけのサーバーにも届くように） */
 fun specVersionFor(task: String?): Int = if (task == null) 1 else 2
 /** 作業 ID の形（w- ＋ 英数字 8 文字） */
 val TASK_ID = Regex("w-[0-9A-Za-z]{8}")
@@ -30,7 +30,7 @@ enum class Lane(val profile: LaneProfile) {
     val wire: String get() = name.lowercase()
 }
 
-/** 送る前に見つけた誤り。土台の拒否の名前と同じ名前を使う */
+/** 送る前に見つけた誤り。サーバーの拒否の名前と同じ名前を使う */
 data class DraftError(val code: String, val field: String, override val message: String) : Exception(message)
 
 private val random = SecureRandom()
@@ -43,7 +43,7 @@ fun newMessageId(): String = ByteArray(16).also { random.nextBytes(it) }.let(::b
 internal fun randomBytes(n: Int): ByteArray = ByteArray(n).also { random.nextBytes(it) }
 
 /**
- * 下書き。会社（co）・送り手（by）・時刻（at）・署名（sig）・暗号方式（e）は土台が付けるので、この型には無い。
+ * ドラフト。会社（co）・送り手（by）・時刻（at）・署名（sig）・暗号方式（e）はサーバーが付けるので、この型には無い。
  * 本文（body）は Map・List・文字・数・真偽・null で書く。
  */
 data class Draft(
@@ -60,13 +60,13 @@ data class Draft(
     val ref: String? = null,
     val length: Long? = null,
     val hash: String? = null,
-    /** 作業 ID（規格書 第22章）。ほかの道具・アプリと相互に分け合う。付けると第2版の下書きになる */
+    /** 作業 ID（規格書 第22章）。ほかのツール・アプリと相互に分け合う。付けるとバージョン 2 のドラフトになる */
     val task: String? = null,
 ) {
-    /** 規格版（作業 ID を付けると 2、付けなければ 1） */
+    /** 規格バージョン（作業 ID を付けると 2、付けなければ 1） */
     val version: Int get() = specVersionFor(task)
 
-    /** 送る形（JSON の文字）。土台は受け取った文字のまま本文のハッシュを求めるので、送るのはこの文字だけ */
+    /** 送る形（JSON の文字）。サーバーは受け取った文字のまま本文のハッシュを求めるので、送るのはこの文字だけ */
     fun toJson(): String {
         val m = LinkedHashMap<String, Any?>()
         m["v"] = version; m["l"] = lane.wire; m["f"] = format; m["id"] = id
@@ -78,12 +78,12 @@ data class Draft(
         return Json.encode(m)
     }
 
-    /** 送る前の検査（Swift 版の Draft.check と同じ） */
+    /** 送る前の検査（Swift 実装の Draft.check と同じ） */
     fun check(): DraftError? {
         val p = lane.profile
         fun no(code: String, field: String, msg: String) = DraftError(code, field, msg)
         if (task != null && !TASK_ID.matches(task)) return no("BAD_FIELD", "tk", "作業 ID は w- と英数字 8 文字です（例 w-a1B2c3D4）")
-        if (lane == Lane.KEY) return no("LANE_NOT_ALLOWED", "l", "このレーンは利用者の口から使えません")
+        if (lane == Lane.KEY) return no("LANE_NOT_ALLOWED", "l", "このレーンは利用者向けエンドポイントから使えません")
         if (!FORMAT.matches(format) || !format.startsWith("${lane.wire}.")) return no("BAD_FIELD", "f", "形式の名前が正しくありません（レーン名.ハブID.名前）")
         if (!ID.matches(id)) return no("BAD_FIELD", "id", "一意の番号が正しくありません")
         if (deadlineMs != null && deadlineMs !in 0..600_000) return no("BAD_FIELD", "dl", "締め切りが正しくありません")

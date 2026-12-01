@@ -1,5 +1,5 @@
-// Cloudflare Durable Objects に置く、台数をまたぐ重複の記憶（規格書 第16章・第2版の計画 A の 1）。
-// 中核部品（src/）は Cloudflare に依存しないため、ここに分けて置く（作業規約）。
+// Cloudflare Durable Objects に置く、台数をまたぐ重複の記憶（規格書 第16章・バージョン 2 の計画 A の 1）。
+// コアライブラリ（src/）は Cloudflare に依存しないため、ここに分けて置く（作業規約）。
 // 1 つの Durable Object は名前ごとに 1 か所でしか動かず、1 件ずつ処理するので、同じ番号を 2 台が同時に「初めて」と答えることがない。
 //
 // 使い方（wrangler の設定）:
@@ -9,7 +9,7 @@
 //   [[migrations]]
 //   tag = "lch-dedupe-v1"
 //   new_sqlite_classes = ["LchDedupeObject"]
-// Worker の入口から `export { LchDedupeObject } from "…/adapters/cloudflare/dedupe.ts"` で書き出す。
+// Worker のエントリポイントから `export { LchDedupeObject } from "…/adapters/cloudflare/dedupe.ts"` で書き出す。
 
 import { type DedupeStorage, type SharedDedupe, storageFirst } from "../../src/dedupe.ts";
 
@@ -62,7 +62,7 @@ export interface DurableDedupeOptions {
   shard?: (co: string, id: string) => string;
 }
 
-/** 台数をまたぐ重複の記憶。受け口・利用者の口・端末の確認の dedupe / nonces に渡す */
+/** 台数をまたぐ重複の記憶。受信エンドポイント・利用者向けエンドポイント・端末の確認の dedupe / nonces に渡す */
 export function createDurableDedupe(opts: DurableDedupeOptions): SharedDedupe {
   const shard = opts.shard ?? ((co: string) => co);
   return {

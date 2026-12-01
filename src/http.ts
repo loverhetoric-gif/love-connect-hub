@@ -1,4 +1,4 @@
-// 通信の口：HTTP。規格書 第16章。
+// トランスポート：HTTP。規格書 第16章。
 // 標準の Request / Response / fetch だけで書く（Cloudflare Workers・Node.js・ブラウザで同じように動く）。
 
 import type { Envelope } from "./envelope.ts";
@@ -6,7 +6,7 @@ import { RAW_MAX_BYTES, type ReceiveCode, type Receiver } from "./receiver.ts";
 import { withRetry, type RetryOptions, type RetryResult } from "./api.ts";
 import { LANES } from "./lanes.ts";
 
-/** 既定の入口のパス */
+/** 既定のエンドポイントのパス */
 export const HTTP_PATH = "/lch/v1/envelope";
 
 /** 拒否の名前と HTTP の状態番号の対応。やり直して意味のある失敗だけを 5xx・429 にしない */
@@ -38,7 +38,7 @@ export const HTTP_STATUS: Readonly<Record<ReceiveCode | "METHOD" | "NOT_FOUND" |
   HANDLER: 500,
 });
 
-/** すべての応答に付ける見出し（利用者の口でも使う） */
+/** すべての応答に付ける見出し（利用者向けエンドポイントでも使う） */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
@@ -85,22 +85,22 @@ export async function readLimited(req: Request, max: number): Promise<string | u
 }
 
 export interface HttpHandlerOptions {
-  /** 受け口（createReceiver で作る） */
+  /** 受信エンドポイント（createReceiver で作る） */
   receiver: Receiver;
-  /** 受け口を通った封筒の処理。返した封筒は応答として返す（無ければ 202） */
+  /** 受信エンドポイントを通ったエンベロープの処理。返したエンベロープは応答として返す（無ければ 202） */
   onEnvelope: (env: Envelope) => Promise<Envelope | void> | Envelope | void;
-  /** 入口のパス（既定 /lch/v1/envelope） */
+  /** エンドポイントのパス（既定 /lch/v1/envelope） */
   path?: string;
   /** 処理中の失敗を記録する（本文は渡さない） */
   onError?: (info: { id: string; lane: string; error: unknown }) => void;
 }
 
-/** HTTP の受け口。Cloudflare Workers なら fetch(request) からそのまま呼ぶ */
+/** HTTP の受信エンドポイント。Cloudflare Workers なら fetch(request) からそのまま呼ぶ */
 export function createHttpHandler(opts: HttpHandlerOptions): (req: Request) => Promise<Response> {
   const path = opts.path ?? HTTP_PATH;
   return async (req) => {
     const url = new URL(req.url);
-    if (url.pathname !== path) return reject("NOT_FOUND", "", "入口が違います");
+    if (url.pathname !== path) return reject("NOT_FOUND", "", "エンドポイントが違います");
     if (req.method !== "POST") return new Response(null, { status: 405, headers: { ...SECURITY_HEADERS, allow: "POST" } });
     const type = (req.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
     if (type !== "application/json") return reject("CONTENT_TYPE", "", "application/json で送ってください");
@@ -123,7 +123,7 @@ export function createHttpHandler(opts: HttpHandlerOptions): (req: Request) => P
 }
 
 export interface HttpClientOptions extends Omit<RetryOptions, "deadlineAt"> {
-  /** 送り先の入口（https のみ。開発時の localhost は可） */
+  /** 送り先のエンドポイント（https のみ。開発時の localhost は可） */
   url: string;
   /** 通信の関数（既定は標準の fetch） */
   fetch?: (req: Request) => Promise<Response>;
@@ -133,7 +133,7 @@ export type SendResult =
   | { ok: true; status: number; reply?: Envelope; duplicate: boolean; attempts: number }
   | { ok: false; status: number; code?: string; attempts: number; reason: string };
 
-/** HTTP の送り口。一時的な失敗だけを同じ封筒でやり直す。受け取り済み（409）は届いたとみなす */
+/** HTTP の送信クライアント。一時的な失敗だけを同じエンベロープでやり直す。受け取り済み（409）は届いたとみなす */
 export function createHttpClient(opts: HttpClientOptions): { send(env: Envelope): Promise<SendResult> } {
   const u = new URL(opts.url);
   const local = u.hostname === "localhost" || u.hostname === "127.0.0.1";

@@ -1,4 +1,4 @@
-// LOVE connect HUB の入口。外部部品なし。
+// LOVE connect HUB のエントリポイント。外部部品なし。
 export * from "./lanes.ts";
 export * from "./envelope.ts";
 export * from "./crypto.ts";

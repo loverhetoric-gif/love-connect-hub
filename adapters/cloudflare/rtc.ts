@@ -1,4 +1,4 @@
-// Cloudflare に置く、映像・音声の部屋と中継（TURN）の許可（規格書 第23章）。中核部品（src/）は Cloudflare に依存しないため、ここに分けて置く。
+// Cloudflare に置く、映像・音声の部屋と中継（TURN）の許可（規格書 第23章）。コアライブラリ（src/）は Cloudflare に依存しないため、ここに分けて置く。
 //
 // 使い方（wrangler の設定）:
 //   [[durable_objects.bindings]]
@@ -7,9 +7,9 @@
 //   [[migrations]]
 //   tag = "lch-rtc-v1"
 //   new_sqlite_classes = ["LchRtcRoomObject"]
-// 秘密の値：TURN_KEY_ID・TURN_KEY_API_TOKEN（Cloudflare Realtime の TURN の鍵。無ければ直接だけでつなぐ）
+// シークレット：TURN_KEY_ID・TURN_KEY_API_TOKEN（Cloudflare Realtime の TURN のキー。無ければ直接だけでつなぐ）
 //
-// Worker の入口は、ログインのトークンと端末の証明（第18章・第21章）で本人を確かめてから、rtcRoomRequest で部屋へ渡す。
+// Worker のエントリポイントは、ログインのトークンと端末の証明（第18章・第21章）で本人を確かめてから、rtcRoomRequest で部屋へ渡す。
 // 部屋の Durable Object は外へ公開しない（Worker の中からだけ呼ぶ）ので、Worker が付けた本人の見出しをそのまま信じてよい。
 
 import { createRtcRoom, type RtcPeer, type RtcPurpose, type RtcRoom } from "../../src/rtc-room.ts";
@@ -40,7 +40,7 @@ export interface RtcNamespace {
 }
 
 /**
- * Worker の入口から呼ぶ：確かめた本人を見出しに付けて、会社ごとの部屋（Durable Object）へ WebSocket の接続を渡す。
+ * Worker のエントリポイントから呼ぶ：確かめた本人を見出しに付けて、会社ごとの部屋（Durable Object）へ WebSocket の接続を渡す。
  * 部屋の名前は「会社 ID:部屋の番号」なので、別の会社の部屋には入れない
  */
 export function rtcRoomRequest(p: { request: Request; namespace: RtcNamespace; room: string; purpose: RtcPurpose; who: RtcPeer }): Promise<Response> | Response {

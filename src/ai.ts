@@ -19,7 +19,7 @@ export type AiState =
   | { state: "error"; code: string; message: string };
 
 export interface AiAssembler {
-  /** 受け口を通った封筒を渡す。delta は今回新しくつながった文字 */
+  /** 受信エンドポイントを通ったエンベロープを渡す。delta は今回新しくつながった文字 */
   add(env: Envelope): AiState;
   readonly text: string;
 }
@@ -69,7 +69,7 @@ export function createAiAssembler(opts: { maxChars?: number; maxParts?: number }
   return {
     add(env) {
       if (finished) return err("FINISHED", "この応答は受け取り済みです");
-      if (env.l !== "ai") return err("BAD_LANE", "AI レーンの封筒ではありません");
+      if (env.l !== "ai") return err("BAD_LANE", "AI レーンのエンベロープではありません");
       const p = parseSeqId(env.id);
       if (!p) return err("BAD_ID", "断片の番号の形ではありません");
       if (group === undefined) group = p.group;
@@ -77,9 +77,9 @@ export function createAiAssembler(opts: { maxChars?: number; maxParts?: number }
       const b = env.b as { d?: unknown; n?: unknown; u?: { in?: unknown; out?: unknown } } | undefined;
 
       if (p.sq === "end") {
-        if (total !== undefined) return err("DUPLICATE_END", "終わりの封筒が二度届きました");
+        if (total !== undefined) return err("DUPLICATE_END", "終わりのエンベロープが二度届きました");
         if (!b || !Number.isInteger(b.n) || (b.n as number) < 0 || (b.n as number) > maxParts) {
-          return err("BAD_END", "終わりの封筒には断片の数（n）が必要です");
+          return err("BAD_END", "終わりのエンベロープには断片の数（n）が必要です");
         }
         const n = b.n as number;
         if (next > n || [...pending.keys()].some((k) => k >= n)) return err("BAD_PART", "断片の数が合いません");
