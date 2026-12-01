@@ -1,7 +1,7 @@
-// 端末の鍵。規格書 第21章。
-// WARPHOLE.（iPhone から Mac を操作するアプリ）の「端末の中の取り出せない鍵」を、利用者の口に取り入れたもの。
-// ログインのトークンが盗まれても、登録した端末の鍵が無ければ送れない。承認（ap）も、本人の端末の鍵の署名で示す。
-// 端末の鍵は「端末であることの証明」だけに使う。封筒の署名・暗号化には使わない（第18章のとおり、アプリに土台の鍵は持たせない）。
+// 端末のキー。規格書 第21章。
+// WARPHOLE.（iPhone から Mac を操作するアプリ）の「端末の中の取り出せないキー」を、利用者向けエンドポイントに取り入れたもの。
+// ログインのトークンが盗まれても、登録した端末のキーが無ければ送れない。承認（ap）も、本人の端末のキーの署名で示す。
+// 端末のキーは「端末であることの証明」だけに使う。エンベロープの署名・暗号化には使わない（第18章のとおり、アプリにサーバーのキーは持たせない）。
 
 import { type Envelope, type ErrorCode } from "./envelope.ts";
 import { canonicalJson, fromBase64Url, sha256Hex, toBase64Url } from "./crypto.ts";
@@ -12,22 +12,22 @@ import type { UserIdentity } from "./user.ts";
 
 /** 送るたびの証明を入れる見出しの名前 */
 export const DEVICE_HEADER = "lch-device";
-/** 登録の入口の既定のパス */
+/** 登録エンドポイントの既定のパス */
 export const DEVICE_PATH = "/lch/v1/device";
 /** 証明の時刻のずれの上限（前後 2 分） */
 export const DEVICE_SKEW_MS = 120_000;
 /** 使い捨ての番号を覚えておく時間（5 分） */
 export const DEVICE_NONCE_MS = 300_000;
-/** 合言葉の有効期間（5 分） */
+/** ペアリングコードの有効期間（5 分） */
 export const PAIRING_TTL_MS = 300_000;
 /** 承認の時刻のずれの上限（前後 5 分） */
 export const APPROVAL_SKEW_MS = 300_000;
 
 export type DeviceUse = "device" | "approve";
 
-/** 登録した端末の鍵 */
+/** 登録した端末のキー */
 export interface DeviceKey {
-  /** 非圧縮形式 65 バイトの公開鍵の base64url */
+  /** 非圧縮形式 65 バイトの公開キーの base64url */
   pub: string;
   use: DeviceUse;
 }
@@ -37,9 +37,9 @@ export interface DeviceDirectory {
   keys(co: string, by: string): readonly DeviceKey[] | Promise<readonly DeviceKey[]>;
 }
 
-/** 合言葉と端末の一覧の置き場所（登録の入口が使う） */
+/** ペアリングコードと端末の一覧の置き場所（登録エンドポイントが使う） */
 export interface PairingStore extends DeviceDirectory {
-  /** 会社・本人に結び付いた合言葉のハッシュが、失効しておらず未使用なら消して true。1 回だけ通す */
+  /** 会社・本人に結び付いたペアリングコードのハッシュが、失効しておらず未使用なら消して true。1 回だけ通す */
   take(co: string, by: string, codeHash: string, now: number): boolean | Promise<boolean>;
   /** 本人の端末の一覧に加える */
   add(co: string, by: string, key: DeviceKey): void | Promise<void>;
@@ -76,7 +76,7 @@ interface Subtle {
 }
 const subtle = globalThis.crypto.subtle as unknown as Subtle;
 
-/** 公開鍵（65 バイトの非圧縮形式）を取り込む。形が違えば undefined */
+/** 公開キー（65 バイトの非圧縮形式）を取り込む。形が違えば undefined */
 async function importDevicePublicKey(pub: string): Promise<CryptoKey | undefined> {
   if (!PUB_RE.test(pub)) return undefined;
   const raw = fromBase64Url(pub);
@@ -88,7 +88,7 @@ async function importDevicePublicKey(pub: string): Promise<CryptoKey | undefined
   }
 }
 
-/** 端末の鍵の署名（r||s の 64 バイト）を確かめる */
+/** 端末のキーの署名（r||s の 64 バイト）を確かめる */
 export async function verifyDeviceSignature(pub: string, sig: string, message: string): Promise<boolean> {
   if (!SIG_RE.test(sig)) return false;
   const key = await importDevicePublicKey(pub);
@@ -108,29 +108,29 @@ export function pairingMessage(p: { co: string; by: string; use: DeviceUse; pub:
   return ["lch-pair-v1", p.co, p.by, p.use, p.pub, p.codeHash].join("\n");
 }
 
-/** 承認の文。封筒（sig を除く）の中身に結び付ける */
+/** 承認の文。エンベロープ（sig を除く）の中身に結び付ける */
 export async function approvalMessage(env: Envelope, ts: number): Promise<string> {
   const { sig: _sig, ...rest } = env;
   return ["lch-approve-v1", env.co, env.id, await sha256Hex(canonicalJson(rest)), String(ts)].join("\n");
 }
 
-// ---- 端末の鍵（アプリ側） ----
+// ---- 端末のキー（アプリ側） ----
 
-/** 端末の鍵。秘密の部分は外へ出さず、署名だけを頼む */
+/** 端末のキー。秘密の部分は外へ出さず、署名だけを頼む */
 export interface DeviceSigner {
-  /** 非圧縮形式 65 バイトの公開鍵の base64url */
+  /** 非圧縮形式 65 バイトの公開キーの base64url */
   readonly pub: string;
   /** r||s の 64 バイトの署名を返す */
   sign(message: Uint8Array): Promise<Uint8Array>;
 }
 
 /**
- * Web 用の端末の鍵。秘密の部分は取り出せない CryptoKey（extractable: false）で作る。
- * 鍵の組は IndexedDB にそのまま入れて持ち越せる（取り出せないまま保存される）。
+ * Web 用の端末のキー。秘密の部分は取り出せない CryptoKey（extractable: false）で作る。
+ * キーの組は IndexedDB にそのまま入れて持ち越せる（取り出せないまま保存される）。
  */
 export async function createWebDeviceKey(pair?: CryptoKeyPair): Promise<DeviceSigner & { pair: CryptoKeyPair }> {
   const kp = pair ?? ((await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"])) as CryptoKeyPair);
-  if (kp.privateKey.extractable) throw new Error("端末の鍵は取り出せない形（extractable: false）で作ってください");
+  if (kp.privateKey.extractable) throw new Error("端末のキーは取り出せない形（extractable: false）で作ってください");
   const pub = toBase64Url(new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey)));
   return {
     pub,
@@ -160,18 +160,18 @@ export async function deviceProofHeader(
   return `v1.${signer.pub}.${p.now}.${nonce}.${sig}`;
 }
 
-/** 登録の本文を作る（code は別の画面の QR などで受け取った合言葉） */
+/** 登録の本文を作る（code は別の画面の QR などで受け取ったペアリングコード） */
 export async function pairingRequest(signer: DeviceSigner, p: { co: string; by: string; use: DeviceUse; code: string }) {
   const msg = pairingMessage({ co: p.co, by: p.by, use: p.use, pub: signer.pub, codeHash: await sha256Hex(p.code) });
   return { pub: signer.pub, use: p.use, code: p.code, sig: toBase64Url(await signer.sign(enc.encode(msg))) };
 }
 
-/** 承認の署名を作る（承認の鍵は、署名のたびに生体認証を求める作り方にする） */
+/** 承認の署名を作る（承認のキーは、署名のたびに生体認証を求める作り方にする） */
 export async function signApproval(signer: DeviceSigner, env: Envelope, now: number) {
   return { pub: signer.pub, ts: now, sig: toBase64Url(await signer.sign(enc.encode(await approvalMessage(env, now)))) };
 }
 
-// ---- 土台の側 ----
+// ---- サーバーの側 ----
 
 export type DeviceCheck = { ok: true; pub: string } | { ok: false; code: DeviceCode; message: string };
 
@@ -189,7 +189,7 @@ export interface DeviceVerifierOptions {
   nonces?: AnyDedupe;
 }
 
-/** 端末の確認。利用者の口（createUserGateway の device）に渡す */
+/** 端末の確認。利用者向けエンドポイント（createUserGateway の device）に渡す */
 export function createDeviceVerifier(opts: DeviceVerifierOptions): DeviceVerifier {
   const skew = opts.skewMs ?? DEVICE_SKEW_MS;
   const nonces = opts.nonces ?? createDedupe({ windowMs: DEVICE_NONCE_MS, capacity: 100_000 });
@@ -220,7 +220,7 @@ export function createDeviceVerifier(opts: DeviceVerifierOptions): DeviceVerifie
   };
 }
 
-/** 合言葉を作る。code は QR などで端末に渡し、土台には hash と期限だけを保存する */
+/** ペアリングコードを作る。code は QR などで端末に渡し、サーバーには hash と期限だけを保存する */
 export async function issuePairingCode(now: number, ttlMs = PAIRING_TTL_MS): Promise<{ code: string; hash: string; expiresAt: number }> {
   const code = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   return { code, hash: await sha256Hex(code), expiresAt: now + ttlMs };
@@ -231,12 +231,12 @@ export interface DeviceEnrollmentOptions {
   identify: (claims: TokenClaims) => UserIdentity | undefined | Promise<UserIdentity | undefined>;
   store: PairingStore;
   now: () => number;
-  /** 入口のパス（既定 /lch/v1/device） */
+  /** エンドポイントのパス（既定 /lch/v1/device） */
   path?: string;
   onError?: (info: { error: unknown }) => void;
   /**
-   * 鍵の証明（規格書 第21章）。渡すと、登録の本文の att（端末の鍵の証明書の鎖など）を確かめ、ok でなければ登録しない。
-   * どの端末・どの種類の鍵に求めるか（例：Android の承認の鍵には必須）は、アプリが決める。Android は verifyAndroidAttestation を使う
+   * キーの証明（規格書 第21章）。渡すと、登録の本文の att（端末のキーの証明書チェーンなど）を確かめ、ok でなければ登録しない。
+   * どの端末・どの種類のキーに求めるか（例：Android の承認のキーには必須）は、アプリが決める。Android は verifyAndroidAttestation を使う
    */
   attest?: (p: { who: UserIdentity; pub: string; use: DeviceUse; att: unknown }) => Promise<{ ok: true } | { ok: false; code: string; message: string }>;
 }
@@ -257,12 +257,12 @@ function refuse(code: EnrollCode, message: string): Response {
   return reply(status, { ok: false, code, message }, extra);
 }
 
-/** 端末の登録の入口（HTTP）。ログインのトークン ＋ 使い捨ての合言葉 ＋ 鍵を持っている証明 */
+/** 端末の登録エンドポイント（HTTP）。ログインのトークン ＋ 使い捨てのペアリングコード ＋ キーを持っている証明 */
 export function createDeviceEnrollment(opts: DeviceEnrollmentOptions): (req: Request) => Promise<Response> {
   const path = opts.path ?? DEVICE_PATH;
   return async (req) => {
     const url = new URL(req.url);
-    if (url.pathname !== path) return refuse("NOT_FOUND", "入口が違います");
+    if (url.pathname !== path) return refuse("NOT_FOUND", "エンドポイントが違います");
     if (req.method !== "POST") return new Response(null, { status: 405, headers: { ...SECURITY_HEADERS, allow: "POST" } });
     const type = (req.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
     if (type !== "application/json") return refuse("CONTENT_TYPE", "application/json で送ってください");
@@ -292,12 +292,12 @@ export function createDeviceEnrollment(opts: DeviceEnrollmentOptions): (req: Req
     if (typeof pub !== "string" || !PUB_RE.test(pub) || (use !== "device" && use !== "approve") || typeof code !== "string" || !CODE_RE.test(code) || typeof sig !== "string") {
       return refuse("PAIR_BAD_REQUEST", "登録の形が違います");
     }
-    // 鍵を持っている証明（合言葉を使う前に。誤った登録で合言葉を潰させない）
+    // キーを持っている証明（ペアリングコードを使う前に。誤った登録でペアリングコードを潰させない）
     const codeHash = await sha256Hex(code);
     if (!(await verifyDeviceSignature(pub, sig, pairingMessage({ co: who.co, by: who.by, use, pub, codeHash })))) {
-      return refuse("PAIR_BAD_PROOF", "鍵を持っている証明が合いません");
+      return refuse("PAIR_BAD_PROOF", "キーを持っている証明が合いません");
     }
-    // 鍵の証明（金庫の部品で作った・生体認証の作り方。合言葉を使う前に）
+    // キーの証明（セキュアハードウェアで作った・生体認証の作り方。ペアリングコードを使う前に）
     if (opts.attest) {
       let a: { ok: true } | { ok: false; code: string; message: string };
       try {
@@ -309,7 +309,7 @@ export function createDeviceEnrollment(opts: DeviceEnrollmentOptions): (req: Req
       if (!a.ok) return reply(403, { ok: false, code: "PAIR_ATTEST", reason: a.code, message: a.message });
     }
     try {
-      if (!(await opts.store.take(who.co, who.by, codeHash, opts.now()))) return refuse("PAIR_CODE", "合言葉が違うか、期限が切れています");
+      if (!(await opts.store.take(who.co, who.by, codeHash, opts.now()))) return refuse("PAIR_CODE", "ペアリングコードが違うか、期限が切れています");
       await opts.store.add(who.co, who.by, { pub, use });
     } catch (error) {
       opts.onError?.({ error });
@@ -321,7 +321,7 @@ export function createDeviceEnrollment(opts: DeviceEnrollmentOptions): (req: Req
 
 export type ApprovalCheck = { ok: true } | { ok: false; code: "APPROVAL_BAD" | "APPROVAL_UNKNOWN" | "APPROVAL_CLOCK"; message: string };
 
-/** 承認（ap）の確かめ。承認する本人の approve の鍵で、この封筒の中身に署名してあること */
+/** 承認（ap）の確かめ。承認する本人の approve のキーで、このエンベロープの中身に署名してあること */
 export async function verifyApproval(p: {
   env: Envelope;
   approval: { pub: string; ts: number; sig: string };
@@ -335,7 +335,7 @@ export async function verifyApproval(p: {
   if (p.approver.co !== p.env.co) return { ok: false, code: "APPROVAL_UNKNOWN", message: "別の会社の承認です" };
   if (Math.abs(p.now - a.ts) > (p.skewMs ?? APPROVAL_SKEW_MS)) return { ok: false, code: "APPROVAL_CLOCK", message: "承認の時刻がずれています" };
   const keys = await p.directory.keys(p.approver.co, p.approver.by);
-  if (!keys.some((k) => k.use === "approve" && k.pub === a.pub)) return { ok: false, code: "APPROVAL_UNKNOWN", message: "登録されていない承認の鍵です" };
+  if (!keys.some((k) => k.use === "approve" && k.pub === a.pub)) return { ok: false, code: "APPROVAL_UNKNOWN", message: "登録されていない承認のキーです" };
   if (!(await verifyDeviceSignature(a.pub, a.sig, await approvalMessage(p.env, a.ts)))) return { ok: false, code: "APPROVAL_BAD", message: "承認の署名が合いません" };
   return { ok: true };
 }

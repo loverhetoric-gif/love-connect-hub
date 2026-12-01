@@ -64,13 +64,13 @@ function signingBytes(env: Envelope): Uint8Array {
 
 // ---- 署名（HMAC-SHA256） ----
 
-/** 署名用の鍵を読み込む。鍵の値は土台（鍵レーン）からだけ受け取る */
+/** 署名用のキーを読み込む。キーの値はサーバー（key レーン）からだけ受け取る */
 export function importSigningKey(raw: Uint8Array): Promise<CryptoKey> {
-  if (raw.byteLength < 32) throw new Error("署名用の鍵は 32 バイト以上にしてください");
+  if (raw.byteLength < 32) throw new Error("署名用のキーは 32 バイト以上にしてください");
   return subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 }
 
-/** 署名を付けた新しい封筒を返す（元の封筒は書き換えない） */
+/** 署名を付けた新しいエンベロープを返す（元のエンベロープは書き換えない） */
 export async function signEnvelope(env: Envelope, key: CryptoKey): Promise<Envelope> {
   const mac = new Uint8Array(await subtle.sign("HMAC", key, signingBytes(env)));
   return { ...env, sig: toBase64Url(mac) };
@@ -98,7 +98,7 @@ export async function sha256Hex(data: Uint8Array | string): Promise<string> {
   return s;
 }
 
-/** 受け取った本文が、封筒の大きさ（len）とハッシュ（h）に一致するか */
+/** 受け取った本文が、エンベロープの大きさ（len）とハッシュ（h）に一致するか */
 export async function matchesBody(env: Pick<Envelope, "len" | "h">, data: Uint8Array): Promise<boolean> {
   if (env.len !== undefined && env.len !== data.byteLength) return false;
   if (env.h === undefined) return false;
@@ -107,18 +107,18 @@ export async function matchesBody(env: Pick<Envelope, "len" | "h">, data: Uint8A
 
 // ---- 暗号化（AES-256-GCM） ----
 
-/** 暗号化用の鍵を読み込む（32 バイト） */
+/** 暗号化用のキーを読み込む（32 バイト） */
 export function importSealKey(raw: Uint8Array): Promise<CryptoKey> {
-  if (raw.byteLength !== 32) throw new Error("暗号化用の鍵は 32 バイトです");
+  if (raw.byteLength !== 32) throw new Error("暗号化用のキーは 32 バイトです");
   return subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
 
-/** 暗号文を、その封筒（会社・番号）にだけ結び付ける。別の封筒へ移すと開けない */
+/** 暗号文を、そのエンベロープ（会社・番号）にだけ結び付ける。別のエンベロープへ移すと開けない */
 function aadOf(env: Pick<Envelope, "co" | "id">): Uint8Array {
   return encoder.encode(`lch1|${env.co}|${env.id}`);
 }
 
-/** 本文を暗号化して、封筒に入れられる文字列（b）にする */
+/** 本文を暗号化して、エンベロープに入れられる文字列（b）にする */
 export async function sealBody(
   env: Pick<Envelope, "co" | "id">,
   data: Uint8Array | string,
@@ -134,7 +134,7 @@ export async function sealBody(
   return toBase64Url(out);
 }
 
-/** 暗号化された本文を開く。改ざん・別の封筒への付け替えは失敗する */
+/** 暗号化された本文を開く。改ざん・別のエンベロープへの付け替えは失敗する */
 export async function openBody(env: Pick<Envelope, "co" | "id" | "b">, key: CryptoKey): Promise<Uint8Array> {
   if (typeof env.b !== "string") throw new Error("暗号化された本文がありません");
   const raw = fromBase64Url(env.b);

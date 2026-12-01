@@ -40,9 +40,9 @@ const post = (body: string, init: { path?: string; type?: string; method?: strin
     ...(init.method === "GET" ? {} : { body }),
   });
 
-// ---- HTTP の受け口 ----
+// ---- HTTP の受信エンドポイント ----
 
-test("HTTP：正しい封筒は受け付け、処理の応答を返す。応答が無ければ 202", async () => {
+test("HTTP：正しいエンベロープは受け付け、処理の応答を返す。応答が無ければ 202", async () => {
   const { sender, receiver } = await setup();
   const got: Envelope[] = [];
   const h = createHttpHandler({ receiver, onEnvelope: (e) => { got.push(e); } });
@@ -62,7 +62,7 @@ test("HTTP：正しい封筒は受け付け、処理の応答を返す。応答�
   assert.deepEqual(((await res2.json()) as { env: Envelope }).env, reply);
 });
 
-test("HTTP：入口・方法・種類の違いを断る", async () => {
+test("HTTP：エンドポイント・方法・種類の違いを断る", async () => {
   const { receiver } = await setup();
   const h = createHttpHandler({ receiver, onEnvelope: () => {} });
   assert.equal((await h(post("{}", { path: "/other" }))).status, 404);
@@ -124,9 +124,9 @@ test("HTTP：処理中の失敗は 500 で返し、記録には本文を渡さ�
   assert.deepEqual(Object.keys(errors[0] as object).sort(), ["error", "id", "lane"]);
 });
 
-// ---- HTTP の送り口 ----
+// ---- HTTP の送信クライアント ----
 
-test("HTTP の送り口：受け口と組み合わせて届く。受け取り済みは届いたとみなす", async () => {
+test("HTTP の送信クライアント：受信エンドポイントと組み合わせて届く。受け取り済みは届いたとみなす", async () => {
   const { sender, receiver, now } = await setup();
   const h = createHttpHandler({ receiver, onEnvelope: () => {} });
   const client = createHttpClient({ url: `https://hub.example${HTTP_PATH}`, fetch: h, now, sleep: async () => {} });
@@ -135,7 +135,7 @@ test("HTTP の送り口：受け口と組み合わせて届く。受け取り済
   assert.deepEqual(await client.send(e), { ok: true, status: 409, duplicate: true, attempts: 1 });
 });
 
-test("HTTP の送り口：一時的な失敗は同じ封筒でやり直し、やり直せない失敗はすぐ止める", async () => {
+test("HTTP の送信クライアント：一時的な失敗は同じエンベロープでやり直し、やり直せない失敗はすぐ止める", async () => {
   const { sender, now } = await setup();
   const bodies: string[] = [];
   let n = 0;
@@ -148,13 +148,13 @@ test("HTTP の送り口：一時的な失敗は同じ封筒でやり直し、や
   const r = await client.send(e);
   assert.equal(r.ok, true);
   assert.equal(r.attempts, 3);
-  assert.equal(new Set(bodies).size, 1, "毎回まったく同じ封筒を送る");
+  assert.equal(new Set(bodies).size, 1, "毎回まったく同じエンベロープを送る");
 
   const deny = createHttpClient({ url: "https://hub.example/x", fetch: async () => new Response(JSON.stringify({ ok: false, code: "BAD_SIGNATURE" }), { status: 401 }), now, sleep: async () => {} });
   assert.deepEqual(await deny.send(e), { ok: false, status: 401, code: "BAD_SIGNATURE", attempts: 1, reason: "NOT_RETRYABLE" });
 });
 
-test("HTTP の送り口：https 以外は断る（手元の開発だけ http 可）", () => {
+test("HTTP の送信クライアント：https 以外は断る（手元の開発だけ http 可）", () => {
   assert.throws(() => createHttpClient({ url: "http://hub.example/x", now: () => 0 }));
   assert.doesNotThrow(() => createHttpClient({ url: "http://localhost:8787/x", now: () => 0 }));
 });
@@ -184,7 +184,7 @@ test("WebSocket：1 通ずつ検査して、届いた順に処理する", async 
   assert.equal(ws.sent.length, 0);
 });
 
-test("WebSocket：この口で受けないレーン・不正な通信は断り、続いたら切る", async () => {
+test("WebSocket：このトランスポートで受けないレーン・不正な通信は断り、続いたら切る", async () => {
   const { sender, receiver } = await setup();
   const ws = new FakeSocket();
   const s = attachSocket(ws, { receiver, onEnvelope: () => {}, maxStrikes: 3 });
@@ -208,9 +208,9 @@ test("WebSocket：送るのは決めたレーンだけ", async () => {
   await assert.rejects(async () => s.send(await sender.make("record", "record.nsc.attendance", { b: 1 })));
 });
 
-// ---- 見本（Cloudflare Workers）----
+// ---- サンプル（Cloudflare Workers）----
 
-test("見本の Worker：秘密の値の鍵で署名された封筒だけを受け付ける", async () => {
+test("サンプルの Worker：シークレットのキーで署名されたエンベロープだけを受け付ける", async () => {
   const { default: worker } = await import("../examples/worker.ts");
   const { toBase64Url } = await import("../src/index.ts");
   const raw = rnd(32);

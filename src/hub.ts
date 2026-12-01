@@ -1,26 +1,26 @@
-// ハブの宣言から許可表を作る。規格書 第19章。
-// 許可表は手で別に書かず、各ハブの定義書に書いた宣言から土台が組み立てる（書き忘れ・食い違いを起こさない）。
-// どのハブがどの形式を持つかは、形式の 2 段目（レーン名.ハブID.名前）で決まる。
+// ハブの宣言から許可リストを作る。規格書 第19章。
+// 許可リストは手で別に書かず、各ハブの定義書に書いた宣言からサーバーが組み立てる（書き忘れ・食い違いを起こさない）。
+// どのハブがどの形式を持つかは、形式の 2 番目の要素（レーン名.ハブID.名前）で決まる。
 
 import type { CheckOptions } from "./envelope.ts";
 import { type LaneName, isLane } from "./lanes.ts";
 
-/** ハブの定義書に書く、封筒の宣言 */
+/** ハブの定義書に書く、エンベロープの宣言 */
 export interface HubLanes {
   /** ハブ ID（小文字の英数字） */
   hub: string;
-  /** このハブが出す形式（自分のハブ ID を 2 段目に持つものだけ） */
+  /** このハブが出す形式（自分のハブ ID を 2 番目の要素に持つものだけ） */
   emits?: readonly string[];
   /** このハブが受け取る形式（ほかのハブのイベントなど。どこかのハブが出すものだけ） */
   accepts?: readonly string[];
-  /** 利用者の口（第18章）から受け付ける形式。自分が出す形式のうち、アプリから直接送ってよいものだけ */
+  /** 利用者向けエンドポイント（第18章）から受け付ける形式。自分が出す形式のうち、アプリから直接送ってよいものだけ */
   user?: readonly string[];
 }
 
 export interface HubTables {
-  /** 封筒の入口の許可表（全ハブが出す形式） */
+  /** エンベロープのエンドポイントの許可リスト（全ハブが出す形式） */
   all: NonNullable<CheckOptions["formats"]>;
-  /** 利用者の口の許可表 */
+  /** 利用者向けエンドポイントの許可リスト */
   user: NonNullable<CheckOptions["formats"]>;
   /** 形式 → それを出すハブ */
   owner: ReadonlyMap<string, string>;
@@ -43,11 +43,11 @@ function add(t: Partial<Record<LaneName, Set<string>>>, f: string): void {
 }
 
 /**
- * 全ハブの宣言から、許可表・持ち主・受け手を作る。宣言に食い違いがあれば、動かす前に止める（例外）。
+ * 全ハブの宣言から、許可リスト・持ち主・受け手を作る。宣言に食い違いがあれば、動かす前に止める（例外）。
  * - ハブ ID の重複、形式の名前の誤り
- * - 自分のハブ ID を 2 段目に持たない形式を出す（ほかのハブの形式を名乗る）
+ * - 自分のハブ ID を 2 番目の要素に持たない形式を出す（ほかのハブの形式を名乗る）
  * - 誰も出さない形式を受け取る
- * - 自分が出さない形式、または鍵レーンの形式を利用者の口に開く
+ * - 自分が出さない形式、またはkey レーンの形式を利用者向けエンドポイントに開く
  */
 export function buildHubTables(hubs: readonly HubLanes[]): HubTables {
   const all: Partial<Record<LaneName, Set<string>>> = {};
@@ -80,8 +80,8 @@ export function buildHubTables(hubs: readonly HubLanes[]): HubTables {
       subs.set(f, list);
     }
     for (const f of h.user ?? []) {
-      if (!mine.has(f)) throw new Error(`自分が出さない形式は利用者の口に開けません：${f}（${h.hub}）`);
-      if (laneOf(f) === "key") throw new Error(`鍵レーンは利用者の口に開けません：${f}`);
+      if (!mine.has(f)) throw new Error(`自分が出さない形式は利用者向けエンドポイントに開けません：${f}（${h.hub}）`);
+      if (laneOf(f) === "key") throw new Error(`key レーンは利用者向けエンドポイントに開けません：${f}`);
       add(user, f);
     }
   }

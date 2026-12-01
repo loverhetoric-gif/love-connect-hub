@@ -30,7 +30,7 @@ async function pair() {
   return { a, b, vb: createRtcVerifier({ me: b.pub, room: ROOM, now: () => T0 }) };
 }
 
-test("連絡：端末の鍵で署名した申し出（SDP）は通り、部屋・宛先・時刻・書き換え・使い回しは断る", async () => {
+test("連絡：端末のキーで署名した申し出（SDP）は通り、部屋・宛先・時刻・書き換え・使い回しは断る", async () => {
   const { a, b, vb } = await pair();
   const offer = await signRtc(a, { t: "offer", room: ROOM, to: b.pub, b: { sid: "sid-12345678", sdp: SDP }, now: T0 });
   const ok = await vb.verify(structuredClone(offer));
@@ -40,7 +40,7 @@ test("連絡：端末の鍵で署名した申し出（SDP）は通り、部屋�
   assert.equal(await code(offer, createRtcVerifier({ me: b.pub, room: "room-otherone", now: () => T0 })), "RTC_ROOM");
   assert.equal(await code(offer, createRtcVerifier({ me: a.pub, room: ROOM, now: () => T0 })), "RTC_TO");
   assert.equal(await code(offer, createRtcVerifier({ me: b.pub, room: ROOM, now: () => T0 + 121_000 })), "RTC_CLOCK");
-  // 部屋や中継が SDP（暗号の鍵の指紋）を差し替えても通らない
+  // 部屋や中継が SDP（暗号のキーの指紋）を差し替えても通らない
   const swapped = { ...offer, b: { ...offer.b, sdp: SDP.replace(":01:02:", ":FF:02:") } };
   assert.equal(await code(swapped), "RTC_SIGNATURE");
   assert.equal(await code({ ...offer, extra: 1 }), "RTC_BAD");
@@ -49,7 +49,7 @@ test("連絡：端末の鍵で署名した申し出（SDP）は通り、部屋�
   assert.equal(await code({ ...offer, from: other.pub }), "RTC_SIGNATURE", "送り手のなりすまし");
 });
 
-test("SDP：暗号の鍵の指紋が無い・SHA-1・食い違いは断る", async () => {
+test("SDP：暗号のキーの指紋が無い・SHA-1・食い違いは断る", async () => {
   assert.equal(sdpProblem(SDP), undefined);
   assert.match(sdpProblem(SDP.replace(FP + "\r\n", "")) ?? "", /指紋がありません/);
   assert.match(sdpProblem(SDP.replace("sha-256", "sha-1")) ?? "", /弱い指紋/);
@@ -99,14 +99,14 @@ test("遠隔支援の信号：許された範囲の外・道の違い・形の�
   assert.equal(checkAssistSignal("ctl", "control", JSON.stringify({ k: "tx", s: "a".repeat(20_000) })).ok, false);
 });
 
-test("遠隔操作の許可：本人の承認の鍵で、その相手・その接続へ、30 分までの期限で出したものだけ", async () => {
+test("遠隔操作の許可：本人の承認のキーで、その相手・その接続へ、30 分までの期限で出したものだけ", async () => {
   const approve = await createWebDeviceKey(), device = await createWebDeviceKey(), supporter = await createWebDeviceKey();
   const grant = (signer: typeof approve, b: Record<string, unknown>, to = supporter.pub) => signRtc(signer, { t: "grant", room: ROOM, to, b, now: T0 });
   const base = { approverKeys: [approve.pub], supporter: supporter.pub, sid: "sid-12345678", now: T0 + 1000 };
   const g = await grant(approve, { sid: "sid-12345678", scope: "control", until: T0 + 10 * 60_000 });
   assert.deepEqual(await verifyControlGrant({ ...base, grant: g }), { ok: true, scope: "control", until: T0 + 10 * 60_000 });
   const code = async (p: Parameters<typeof verifyControlGrant>[0]) => { const r = await verifyControlGrant(p); return r.ok ? "ok" : r.code + ":" + r.message; };
-  assert.match(await code({ ...base, grant: await grant(device, { sid: "sid-12345678", scope: "control", until: T0 + 60_000 }) }), /承認の鍵/, "送るための鍵（生体認証なし）では許せない");
+  assert.match(await code({ ...base, grant: await grant(device, { sid: "sid-12345678", scope: "control", until: T0 + 60_000 }) }), /承認のキー/, "送るためのキー（生体認証なし）では許せない");
   assert.match(await code({ ...base, grant: await grant(approve, { sid: "sid-12345678", scope: "control", until: T0 + 60_000 }, device.pub) }), /別の相手/);
   assert.match(await code({ ...base, sid: "sid-87654321", grant: g }), /別の相手・別の接続/);
   assert.match(await code({ ...base, now: T0 + 11 * 60_000, grant: g }), /期限/);
@@ -223,7 +223,7 @@ test("部屋：中継の許可は 12 時間だけ使い回す。送りすぎる�
   assert.equal(room.size, 0);
 });
 
-test("Cloudflare の部屋への受け渡し：本人の見出しは入口が付け直し、会社ごとの部屋へ渡す", async () => {
+test("Cloudflare の部屋への受け渡し：本人の見出しはエンドポイントが付け直し、会社ごとの部屋へ渡す", async () => {
   let name = "", headers: Headers | undefined;
   const ns = { idFromName: (n: string) => { name = n; return n; }, get: () => ({ fetch: async (r: Request) => { headers = r.headers; return new Response("ok"); } }) };
   const a = await createWebDeviceKey();
@@ -239,7 +239,7 @@ test("Cloudflare の部屋への受け渡し：本人の見出しは入口が付
   assert.equal(badRoom.status, 400);
 });
 
-test("相互の確認の見本（test/vectors/rtc.json）：TypeScript が署名した連絡が、今の決まりで通る（Swift・Kotlin も同じ見本を確かめる）", async () => {
+test("相互の確認のサンプル（test/vectors/rtc.json）：TypeScript が署名した連絡が、今の決まりで通る（Swift・Kotlin も同じサンプルを確かめる）", async () => {
   const { readFileSync } = await import("node:fs");
   const { rtcSignedText } = await import("../src/index.ts");
   const v = JSON.parse(readFileSync(new URL("./vectors/rtc.json", import.meta.url), "utf8"));

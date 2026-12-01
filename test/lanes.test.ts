@@ -45,20 +45,20 @@ async function setup(nowRef = { t: 1_000_000 }) {
   return { signingKey, sealKey, sender, receiver, nowRef };
 }
 
-// ---- 形式の許可表 ----
+// ---- 形式の許可リスト ----
 
-test("許可表：形式はレーン名で始める", () => {
+test("許可リスト：形式はレーン名で始める", () => {
   assert.throws(() => formatTable({ record: ["event.x.y"] }));
 });
 
-test("形式はレーン名で始まらないと拒否（封筒の検査）", async () => {
+test("形式はレーン名で始まらないと拒否（エンベロープの検査）", async () => {
   const { sender } = await setup();
   await assert.rejects(sender.make("record", "event.app.done"), (e: unknown) => e instanceof SendError && e.code === "BAD_FIELD");
 });
 
-// ---- 送り口 ----
+// ---- 送信クライアント ----
 
-test("送り口：番号・時刻・既定の機密度を付け、署名する", async () => {
+test("送信クライアント：番号・時刻・既定の機密度を付け、署名する", async () => {
   const { sender } = await setup();
   const e = await sender.make("record", "record.nsc.attendance", { b: { d: "2026-11-08" }, bv: 3 });
   assert.equal(e.v, 1);
@@ -69,7 +69,7 @@ test("送り口：番号・時刻・既定の機密度を付け、署名する",
   assert.equal(typeof e.sig, "string");
 });
 
-test("送り口：極秘の本文は自動で暗号化し、受け手は開ける", async () => {
+test("送信クライアント：極秘の本文は自動で暗号化し、受け手は開ける", async () => {
   const { sender, receiver, sealKey } = await setup();
   const e = await sender.make("api", "api.freee.deals", { c: 3, b: { amount: 1 } });
   assert.equal(e.e, "A256GCM");
@@ -81,21 +81,21 @@ test("送り口：極秘の本文は自動で暗号化し、受け手は開け�
   await assert.rejects(readBody(e));
 });
 
-test("送り口：鍵が無いときは機密以上・極秘を送らない", async () => {
+test("送信クライアント：キーが無いときは機密以上・極秘を送らない", async () => {
   const s = createSender({ co: "nsc", by: "u1", now: () => 1 });
   await assert.rejects(s.make("api", "api.freee.deals", { c: 2, b: 1 }), (e: unknown) => e instanceof SendError && e.code === "NO_SIGNING_KEY");
   await assert.rejects(s.make("api", "api.freee.deals", { c: 3, b: 1 }), (e: unknown) => e instanceof SendError && e.code === "NO_SEAL_KEY");
 });
 
-test("送り口：規格に合わない封筒は送る前に止める", async () => {
+test("送信クライアント：規格に合わないエンベロープは送る前に止める", async () => {
   const { sender } = await setup();
   await assert.rejects(sender.make("media", "media.image.webp", { b: "x" }), (e: unknown) => e instanceof SendError && e.code === "MISSING_FIELD");
   await assert.rejects(sender.make("key", "key.github.token", { b: "secret", ref: "linings:k" }), (e: unknown) => e instanceof SendError && e.code === "BODY_FORBIDDEN");
 });
 
-// ---- 受け口 ----
+// ---- 受信エンドポイント ----
 
-test("受け口：正しい封筒は通る（文字列・解析済みの両方）", async () => {
+test("受信エンドポイント：正しいエンベロープは通る（文字列・解析済みの両方）", async () => {
   const { sender, receiver } = await setup();
   const e = await sender.make("event", "event.app.done", { b: { ok: 1 } });
   assert.ok((await receiver.receive(JSON.stringify(e))).ok);
@@ -103,7 +103,7 @@ test("受け口：正しい封筒は通る（文字列・解析済みの両方�
   assert.ok((await receiver.receive(e2)).ok);
 });
 
-test("受け口：大きすぎる・JSON でない・許可表に無いものを拒否", async () => {
+test("受信エンドポイント：大きすぎる・JSON でない・許可リストに無いものを拒否", async () => {
   const { sender, receiver } = await setup();
   const code = async (x: unknown) => {
     const r = await receiver.receive(x);
@@ -118,7 +118,7 @@ test("受け口：大きすぎる・JSON でない・許可表に無いものを
   void sender;
 });
 
-test("受け口：締め切り切れ・未来の時刻を拒否", async () => {
+test("受信エンドポイント：締め切り切れ・未来の時刻を拒否", async () => {
   const t = { t: 1_000_000 };
   const { sender, receiver } = await setup(t);
   const e = await sender.make("record", "record.nsc.attendance", { b: 1, dl: 100 });
@@ -132,7 +132,7 @@ test("受け口：締め切り切れ・未来の時刻を拒否", async () => {
   assert.equal(r2.ok ? "OK" : r2.code, "FUTURE_TIME");
 });
 
-test("受け口：署名の改ざん・鍵の無い会社・別の鍵を拒否", async () => {
+test("受信エンドポイント：署名の改ざん・キーの無い会社・別のキーを拒否", async () => {
   const { sender, receiver } = await setup();
   const e = await sender.make("record", "record.nsc.attendance", { b: { x: 1 } });
   const tampered = { ...e, b: { x: 2 } };
@@ -146,10 +146,10 @@ test("受け口：署名の改ざん・鍵の無い会社・別の鍵を拒否",
   assert.equal(r3.ok ? "OK" : r3.code, "BAD_SIGNATURE");
 });
 
-test("受け口：同じ番号は一度だけ。偽の署名の封筒は番号を記録しない", async () => {
+test("受信エンドポイント：同じ番号は一度だけ。偽の署名のエンベロープは番号を記録しない", async () => {
   const { sender, receiver } = await setup();
   const e = await sender.make("event", "event.app.done", { b: 1 });
-  // 先に偽物（同じ番号・別の本文）が届いても、正しい封筒は弾かれない
+  // 先に偽物（同じ番号・別の本文）が届いても、正しいエンベロープは弾かれない
   const fake = { ...e, b: 2 };
   assert.equal(((await receiver.receive(fake)) as { code?: string }).code, "BAD_SIGNATURE");
   assert.ok((await receiver.receive(e)).ok);
@@ -157,7 +157,7 @@ test("受け口：同じ番号は一度だけ。偽の署名の封筒は番号�
   assert.equal(again.ok ? "OK" : again.code, "DUPLICATE");
 });
 
-test("受け口：機密以上で署名が無いものは、鍵を探す前に拒否", async () => {
+test("受信エンドポイント：機密以上で署名が無いものは、キーを探す前に拒否", async () => {
   let asked = 0;
   const receiver = createReceiver({ formats, now: () => 2_000, signingKey: () => { asked++; return undefined; } });
   const r = await receiver.receive({ v: 1, l: "api", f: "api.freee.deals", id: "msg_0001", co: "nsc", by: "u", at: 1_000, c: 2, b: 1 });
@@ -165,7 +165,7 @@ test("受け口：機密以上で署名が無いものは、鍵を探す前に�
   assert.equal(asked, 0);
 });
 
-test("受け口：鍵レーンは置き場所だけを通す", async () => {
+test("受信エンドポイント：key レーンは置き場所だけを通す", async () => {
   const { sender, receiver } = await setup();
   const e = await sender.make("key", "key.github.token", { ref: "linings:GITHUB_WRITE" });
   assert.equal(e.c, 3);
@@ -266,7 +266,7 @@ test("メディア：大きさ 0 のファイルも扱える", async () => {
   assert.equal((await asm.finish()).byteLength, 0);
 });
 
-test("メディア：封筒には本文を入れず、大きさとハッシュだけを送る", async () => {
+test("メディア：エンベロープには本文を入れず、大きさとハッシュだけを送る", async () => {
   const { sender, receiver } = await setup();
   const meta = await describeMedia(rnd(10));
   const e = await sender.make("media", "media.image.webp", { ref: "r2:lch/abc.webp", ...meta });

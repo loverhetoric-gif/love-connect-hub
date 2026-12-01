@@ -7,14 +7,14 @@ android {
     namespace = "jp.loverhetoric.lch"
     compileSdk = 36
     defaultConfig {
-        // 承認の鍵の生体認証（AUTH_BIOMETRIC_STRONG）と BiometricPrompt の認証の種類の指定は Android 11 から
+        // 承認のキーの生体認証（AUTH_BIOMETRIC_STRONG）と BiometricPrompt の認証の種類の指定は Android 11 から
         minSdk = 30
         // 端末の上の試験（src/androidTest。模擬端末でも動く）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     testOptions {
         unitTests.all { test ->
-            // 相互の確認（swift/Interop/server.ts の受け口）の場所を、試験に渡す
+            // 相互の確認（swift/Interop/server.ts の受信エンドポイント）の場所を、試験に渡す
             listOf("LCH_INTEROP_URL", "LCH_INTEROP_TOKEN", "LCH_INTEROP_CODE").forEach { k -> System.getenv(k)?.let { test.environment(k, it) } }
         }
     }

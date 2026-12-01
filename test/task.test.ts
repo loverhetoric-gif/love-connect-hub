@@ -1,4 +1,4 @@
-// 作業 ID（規格書 第22章）：封筒の tk・第2版・相互に分け合う記録帳
+// 作業 ID（規格書 第22章）：エンベロープの tk・バージョン 2・相互に分け合う記録帳
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -19,16 +19,16 @@ const base = (over: Record<string, unknown> = {}) => ({ v: 2, l: "record", f: "r
 const code = (x: unknown) => { const r = checkEnvelope(x); return r.ok ? "OK" : `${r.code}:${r.field}`; };
 const mem = () => { const m = new Map<string, unknown>(); return { m, get: async <T>(k: string) => m.get(k) as T | undefined, put: async <T>(k: string, v: T) => { m.set(k, v); } }; };
 
-test("封筒の作業 ID：第2版の封筒にだけ付けられ、形は w- ＋ 英数字 8 文字", () => {
+test("エンベロープの作業 ID：バージョン 2 のエンベロープにだけ付けられ、形は w- ＋ 英数字 8 文字", () => {
   assert.equal(SPEC_VERSION, 2);
   assert.equal(code(base({ tk: "w-Ab12Cd34" })), "OK");
-  assert.equal(code(base()), "OK", "作業 ID の無い第2版の封筒も通る");
-  assert.equal(code(base({ v: 1, tk: "w-Ab12Cd34" })), "UNKNOWN_FIELD:tk", "第1版の封筒に作業 ID");
-  assert.equal(code(base({ v: 1 })), "OK", "第1版の封筒は、これまでどおり通る");
+  assert.equal(code(base()), "OK", "作業 ID の無いバージョン 2 のエンベロープも通る");
+  assert.equal(code(base({ v: 1, tk: "w-Ab12Cd34" })), "UNKNOWN_FIELD:tk", "バージョン 1 のエンベロープに作業 ID");
+  assert.equal(code(base({ v: 1 })), "OK", "バージョン 1 のエンベロープは、これまでどおり通る");
   for (const tk of ["w-12345", "w-Ab12Cd345", "W-Ab12Cd34", "w-Ab12_d34", "w-Ab12Cd3!", "", 12345678]) assert.equal(code(base({ tk })), "BAD_FIELD:tk", String(tk));
 });
 
-test("送り口：作業 ID を付けると第2版、付けなければ第1版のまま（第1版だけの受け口にも届く）。署名は作業 ID も守る", async () => {
+test("送信クライアント：作業 ID を付けるとバージョン 2、付けなければバージョン 1 のまま（バージョン 1 だけの受信エンドポイントにも届く）。署名は作業 ID も守る", async () => {
   const key = await importSigningKey(crypto.getRandomValues(new Uint8Array(32)));
   const s = createSender({ co: "nsc", by: "hub1", now: () => T0, signingKey: key });
   const plain = await s.make("event", "event.work.case.saved", { b: { n: 1 } });
@@ -41,14 +41,14 @@ test("送り口：作業 ID を付けると第2版、付けなければ第1版�
   const { tk: _tk, ...stripped } = tagged;
   assert.equal(await verifyEnvelope(stripped, key), false);
   await assert.rejects(s.make("event", "event.work.case.saved", { tk: "w-bad" }), (e: Error & { field?: string }) => e.field === "tk");
-  // 受け口は第1版・第2版の両方を受け取り、作業 ID をそのまま渡す
+  // 受信エンドポイントはバージョン 1・バージョン 2 の両方を受け取り、作業 ID をそのまま渡す
   const r = createReceiver({ formats: { event: new Set(["event.work.case.saved"]) }, now: () => T0, signingKey: () => key });
   const got = await r.receive(JSON.stringify(tagged));
   assert.ok(got.ok); if (got.ok) assert.equal(got.env.tk, "w-Ab12Cd34");
   assert.ok((await r.receive(JSON.stringify(plain))).ok);
 });
 
-test("利用者の下書き：第2版にだけ作業 ID を付けられる。形が違えば断る", () => {
+test("利用者のドラフト：バージョン 2 にだけ作業 ID を付けられる。形が違えば断る", () => {
   const d = (over: Record<string, unknown>) => checkDraft({ v: 2, l: "record", f: "record.nsc.attendance", id: "msg_0001", ...over });
   assert.ok(d({ tk: "w-Ab12Cd34" }).ok);
   assert.ok(d({}).ok);

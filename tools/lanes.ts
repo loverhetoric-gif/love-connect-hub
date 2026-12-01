@@ -1,17 +1,17 @@
-// レーンごとの版を、変更履歴（CHANGELOG.md）の「対象のレーン」から作る。
-//  - 各版の最初の行「- 対象のレーン：全レーン」または「…（key）・…（media）」を読む
-//  - レーンの版の決め方：
-//      本体の 1 つ目の数字（規格版）が上がった版で対象になったレーン → その数字.0.0
-//      本体の 3 つ目の数字だけが上がった版で対象になったレーン      → 3 つ目を 1 つ上げる
+// レーンごとのバージョンを、変更履歴（CHANGELOG.md）の「対象のレーン」から作る。
+//  - 各バージョンの最初の行「- 対象のレーン：全レーン」または「…（key）・…（media）」を読む
+//  - レーンのバージョンの決め方：
+//      本体の 1 つ目の数字（規格バージョン）が上がったバージョンで対象になったレーン → その数字.0.0
+//      本体の 3 つ目の数字だけが上がったバージョンで対象になったレーン      → 3 つ目を 1 つ上げる
 //      それ以外で対象になったレーン                                → 2 つ目を 1 つ上げ、3 つ目を 0 にする
-//  - 対象にならなかったレーンは、版も履歴もそのまま
+//  - 対象にならなかったレーンは、バージョンも履歴もそのまま
 // 使い方: npm run lanes（lanes.json を書き直す）／ npm run lanes -- --check（食い違えば失敗）
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { LANE_NAMES, SPEC_VERSION, type LaneName } from "../src/lanes.ts";
 
 export const LANE_LABELS: Readonly<Record<LaneName, string>> = Object.freeze({
-  key: "鍵",
+  key: "キー",
   stream: "ストリーミング",
   sync: "同期",
   api: "API",
@@ -22,14 +22,14 @@ export const LANE_LABELS: Readonly<Record<LaneName, string>> = Object.freeze({
 });
 
 export interface LaneChange {
-  /** その時のレーンの版 */
+  /** その時のレーンのバージョン */
   readonly version: string;
-  /** 本体（love-connect-hub）の版 */
+  /** 本体（love-connect-hub）のバージョン */
   readonly package: string;
   readonly date: string;
   /** 全レーンにかかる変更か */
   readonly common: boolean;
-  /** 変更の要約（その版の最初の項目） */
+  /** 変更の要約（そのバージョンの最初の項目） */
   readonly summary: string;
 }
 
@@ -59,13 +59,13 @@ interface Release {
 const plain = (s: string) =>
   s.replace(/\*\*/g, "").replace(/`/g, "").replace(/\s+/g, " ").trim();
 
-/** 変更履歴を版ごとに読む（古い順で返す） */
+/** 変更履歴をバージョンごとに読む（古い順で返す） */
 export function parseChangelog(text: string): Release[] {
   const out: Release[] = [];
   const sections = text.split(/^## /m).slice(1);
   for (const sec of sections) {
     const head = /^([0-9]+\.[0-9]+\.[0-9]+)（([0-9]{4}-[0-9]{2}-[0-9]{2})）/.exec(sec);
-    if (!head) throw new Error("版の見出しを読めません: " + sec.slice(0, 40));
+    if (!head) throw new Error("バージョンの見出しを読めません: " + sec.slice(0, 40));
     const version = head[1]!, date = head[2]!;
     const items = sec.split("\n").filter((l) => l.startsWith("- "));
     const tag = items[0];
@@ -92,12 +92,12 @@ export function parseChangelog(text: string): Release[] {
 
 const parts = (v: string) => v.split(".").map(Number) as [number, number, number];
 
-/** 変更履歴からレーンごとの版を作る */
+/** 変更履歴からレーンごとのバージョンを作る */
 export function buildLanes(changelog: string, packageVersion: string): LanesFile {
   const releases = parseChangelog(changelog);
   const latest = releases[releases.length - 1];
   if (!latest || latest.version !== packageVersion) {
-    throw new Error(`変更履歴のいちばん新しい版（${latest?.version}）と package.json の版（${packageVersion}）が違います`);
+    throw new Error(`変更履歴のいちばん新しいバージョン（${latest?.version}）と package.json のバージョン（${packageVersion}）が違います`);
   }
   const state = new Map<LaneName, { v: [number, number, number]; history: LaneChange[] }>();
   let prev: [number, number, number] | null = null;

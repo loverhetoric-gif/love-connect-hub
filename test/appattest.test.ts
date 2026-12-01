@@ -21,7 +21,7 @@ import {
 } from "../src/index.ts";
 import { parseCert } from "../src/x509.ts";
 
-// ---- DER を書く小さな道具（試験用） ----
+// ---- DER を書く小さなツール（試験用） ----
 const cat = (...a: Uint8Array[]) => { const out = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { out.set(x, i); i += x.length; } return out; };
 const lenBytes = (n: number) => (n < 128 ? Uint8Array.of(n) : n < 256 ? Uint8Array.of(0x81, n) : n < 65536 ? Uint8Array.of(0x82, n >> 8, n & 0xff) : Uint8Array.of(0x83, n >> 16, (n >> 8) & 0xff, n & 0xff));
 const tlv = (tag: number, ...v: Uint8Array[]) => { const body = cat(...v); return cat(Uint8Array.of(tag), lenBytes(body.length), body); };
@@ -58,7 +58,7 @@ async function cert(o: { serial: number; subjectPub: CryptoKey; issuer: Kp; extO
   return seq(tbs, alg, bits(rawToDer(raw)));
 }
 
-// ---- CBOR を書く小さな道具（試験用） ----
+// ---- CBOR を書く小さなツール（試験用） ----
 const head = (major: number, n: number) => (n < 24 ? Uint8Array.of((major << 5) | n) : n < 256 ? Uint8Array.of((major << 5) | 24, n) : Uint8Array.of((major << 5) | 25, n >> 8, n & 0xff));
 type C = string | Uint8Array | C[] | number | { raw: Uint8Array };
 const cbor = (v: C): Uint8Array => {
@@ -77,7 +77,7 @@ const DEV = new TextEncoder().encode("appattestdevelop");
 
 type Opt = { appId?: string; signCount?: number; aaguid?: Uint8Array; credId?: Uint8Array; nonce?: Uint8Array; cdh?: Uint8Array; fmt?: string; notAfter?: number; mid?: Kp };
 
-/** attestation object を作る（根 P-384 → 中間 P-256 → 葉 P-256「アプリの鍵」） */
+/** attestation object を作る（ルート証明書 P-384 → 中間 P-256 → リーフ証明書 P-256「アプリのキー」） */
 async function attest(o: Opt = {}) {
   const root = await ec("P-384"), mid = o.mid ?? (await ec("P-256")), appKey = await ec("P-256"), device = await createWebDeviceKey();
   const pubRaw = new Uint8Array(await crypto.subtle.exportKey("raw", appKey.publicKey));
@@ -104,14 +104,14 @@ async function attest(o: Opt = {}) {
 const base = (a: Awaited<ReturnType<typeof attest>>) => ({ attestation: a.attestation, keyId: a.keyId, clientDataHash: a.cdh, appIds: [APP], now: T0, root: a.root, rootSpkiSha256: a.rootSpkiSha256 });
 const code = async (o: Parameters<typeof verifyAppleAppAttest>[0]) => { const r = await verifyAppleAppAttest(o); return r.ok ? "ok" : r.code; };
 
-test("Apple の根：持っている証明書を読め、公開鍵の SHA-256 が固定の値と同じ（2045-03-15 まで）", async () => {
+test("Apple のルート証明書：持っている証明書を読め、公開キーの SHA-256 が固定の値と同じ（2045-03-15 まで）", async () => {
   const root = parseCert(fromBase64Url(APPLE_APP_ATTEST_ROOT));
   assert.equal(await sha256Hex(root.spki), APPLE_APP_ATTEST_ROOT_SPKI_SHA256);
   assert.equal(root.spkiCurve, "1.3.132.0.34", "P-384");
   assert.equal(new Date(root.notAfter).toISOString(), "2045-03-15T00:00:00.000Z");
 });
 
-test("正しい証明：本番の証明は通り、アプリ・鍵の ID・受領書を返す", async () => {
+test("正しい証明：本番の証明は通り、アプリ・キーの ID・受領書を返す", async () => {
   const a = await attest();
   const r = await verifyAppleAppAttest(base(a));
   assert.equal(r.ok, true);
@@ -123,10 +123,10 @@ test("正しい証明：本番の証明は通り、アプリ・鍵の ID・受�
   }
 });
 
-test("鎖：Apple の根でない・根の差し替え・署名の書き換え・有効期間の外は通さない", async () => {
+test("チェーン：Apple のルート証明書でない・ルート証明書の差し替え・署名の書き換え・有効期間の外は通さない", async () => {
   const a = await attest();
-  assert.equal(await code({ ...base(a), root: undefined, rootSpkiSha256: undefined }), "APPATTEST_CHAIN", "既定は Apple の根だけ");
-  assert.equal(await code({ ...base(a), rootSpkiSha256: undefined }), "APPATTEST_ROOT", "根を差し替えても、固定の値で止まる");
+  assert.equal(await code({ ...base(a), root: undefined, rootSpkiSha256: undefined }), "APPATTEST_CHAIN", "既定は Apple のルート証明書だけ");
+  assert.equal(await code({ ...base(a), rootSpkiSha256: undefined }), "APPATTEST_ROOT", "ルート証明書を差し替えても、固定の値で止まる");
   const other = await attest();
   assert.equal(await code({ ...base(a), root: other.root, rootSpkiSha256: other.rootSpkiSha256 }), "APPATTEST_CHAIN");
   assert.equal(await code({ ...base(a), now: T0 + 400 * DAY }), "APPATTEST_CHAIN");
@@ -136,7 +136,7 @@ test("鎖：Apple の根でない・根の差し替え・署名の書き換え�
   assert.notEqual(await code({ ...base(a), attestation: toBase64Url(raw) }), "ok");
 });
 
-test("結び付き：別の登録の clientDataHash・nonce 違い・鍵の ID 違い・credentialId 違いは通さない", async () => {
+test("結び付き：別の登録の clientDataHash・nonce 違い・キーの ID 違い・credentialId 違いは通さない", async () => {
   const a = await attest();
   const other = await appAttestClientDataHash({ co: "CO_A", by: "emp-2", use: "approve", pub: a.device.pub });
   assert.equal(await code({ ...base(a), clientDataHash: other }), "APPATTEST_NONCE", "別の本人");
@@ -147,7 +147,7 @@ test("結び付き：別の登録の clientDataHash・nonce 違い・鍵の ID �
   assert.equal(await code(base(await attest({ credId: new Uint8Array(32).fill(4) }))), "APPATTEST_KEY");
 });
 
-test("アプリと種類：許していないアプリ・使った鍵・開発用・形の違いは通さない", async () => {
+test("アプリと種類：許していないアプリ・使ったキー・開発用・形の違いは通さない", async () => {
   assert.equal(await code(base(await attest({ appId: "ZZZZZ99999.jp.other.app" }))), "APPATTEST_APP");
   assert.equal(await code(base(await attest({ signCount: 1 }))), "APPATTEST_BAD");
   const d = await attest({ aaguid: DEV });
@@ -172,7 +172,7 @@ test("CBOR：長さ不定・余り・同じキー・切れたものは読まな�
   assert.throws(() => decodeCbor(deep), "深すぎる入れ子");
 });
 
-test("決まり（createAttestationCheck）：platform で振り分け、承認の鍵は証明を必須にする", async () => {
+test("決まり（createAttestationCheck）：platform で振り分け、承認のキーは証明を必須にする", async () => {
   const a = await attest();
   const check = createAttestationCheck({ now: () => T0, apple: { appIds: [APP], root: a.root, rootSpkiSha256: a.rootSpkiSha256 } });
   const who = { co: "CO_A", by: "emp-1" };
@@ -180,9 +180,9 @@ test("決まり（createAttestationCheck）：platform で振り分け、承認�
   assert.deepEqual(await check({ who, pub: a.device.pub, use: "approve", att }), { ok: true });
   const r = (x: Awaited<ReturnType<typeof check>>) => (x.ok ? "ok" : x.code);
   assert.equal(r(await check({ who, pub: a.device.pub, use: "approve", att: undefined })), "ATTEST_MISSING");
-  assert.equal(r(await check({ who, pub: a.device.pub, use: "device", att: undefined })), "ok", "送るための鍵は既定で証明なしでよい");
+  assert.equal(r(await check({ who, pub: a.device.pub, use: "device", att: undefined })), "ok", "送るためのキーは既定で証明なしでよい");
   assert.equal(r(await check({ who: { co: "CO_A", by: "emp-2" }, pub: a.device.pub, use: "approve", att })), "APPATTEST_NONCE", "別の本人");
-  assert.equal(r(await check({ who, pub: (await createWebDeviceKey()).pub, use: "approve", att })), "APPATTEST_NONCE", "別の端末の鍵に付け替え");
+  assert.equal(r(await check({ who, pub: (await createWebDeviceKey()).pub, use: "approve", att })), "APPATTEST_NONCE", "別の端末のキーに付け替え");
   assert.equal(r(await check({ who, pub: a.device.pub, use: "approve", att: { platform: "android", chain: ["AAAA"] } })), "ATTEST_PLATFORM", "Android の決まりを渡していない");
   assert.equal(r(await check({ who, pub: a.device.pub, use: "approve", att: { platform: "windows" } })), "ATTEST_PLATFORM");
   assert.equal(r(await check({ who, pub: a.device.pub, use: "approve", att: { platform: "apple", keyId: 1 } })), "ATTEST_BAD");
@@ -190,7 +190,7 @@ test("決まり（createAttestationCheck）：platform で振り分け、承認�
   assert.equal(r(await strict({ who, pub: a.device.pub, use: "device", att: undefined })), "ATTEST_MISSING");
 });
 
-test("登録の入口：App Attest を添えた登録が通り、大きな証明（約 6KB）も受け取れる", async () => {
+test("登録エンドポイント：App Attest を添えた登録が通り、大きな証明（約 6KB）も受け取れる", async () => {
   const iss = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
   const jwk = { ...((await crypto.subtle.exportKey("jwk", iss.publicKey)) as PublicJwk), kid: "k1" } as PublicJwk;
   const b64 = (o: unknown) => toBase64Url(new TextEncoder().encode(JSON.stringify(o)));
@@ -213,7 +213,7 @@ test("登録の入口：App Attest を添えた登録が通り、大きな証明
   const req = await pairingRequest(a.device, { co: "CO_A", by: "emp-1", use: "approve", code: c1.code });
   const noAtt = await send(req);
   assert.equal(((await noAtt.json()) as { reason: string }).reason, "ATTEST_MISSING");
-  assert.equal(codes.size, 1, "証明が通らなければ、合言葉は使わない");
+  assert.equal(codes.size, 1, "証明が通らなければ、ペアリングコードは使わない");
   const ok = await send({ ...req, att: { platform: "apple", keyId: a.keyId, attestation: a.attestation } });
   assert.equal(ok.status, 200, await ok.clone().text());
   assert.deepEqual(keys, [{ pub: a.device.pub, use: "approve" }]);

@@ -1,8 +1,8 @@
 // 作業 ID の記録帳（全アプリ共通）。規格書 第22章。
-// 作業ひとつひとつに付ける番号を、道具・アプリのあいだで相互に分け合う。
+// 作業ひとつひとつに付ける番号を、ツール・アプリのあいだで相互に分け合う。
 // - 先に出した方を、もう片方が引用する。渡された ID は作り直さない
-// - 知らない作業 ID の付いた操作は、ほかの道具が先に出した ID とみなして引き受ける（引用）
-// - 終了は宣言だけで決まる（道具ごと）。終了を宣言した ID の操作は断り、始め直しにも使わない
+// - 知らない作業 ID の付いた操作は、ほかのツールが先に出した ID とみなして引き受ける（引用）
+// - 終了は宣言だけで決まる（ツールごと）。終了を宣言した ID の操作は断り、始め直しにも使わない
 // - 放置された作業を時間で終わらせ・消すことはしない。消すのは、終了を宣言してから決めた日数たった物だけ
 // 置き場所は外から渡す（Durable Objects・KV・メモリなど、get と put があればよい）。
 
@@ -19,7 +19,7 @@ export interface TaskRecord {
   id: string;
   title: string;
   state: TaskState;
-  /** 出したのがこの道具（self）か、ほかの道具の ID を引用したか（quoted） */
+  /** 出したのがこのツール（self）か、ほかのツールの ID を引用したか（quoted） */
   issued_by: "self" | "quoted";
   started_at: number;
   last_at: number;
@@ -35,7 +35,7 @@ export type TaskEnd = { ok: true; task: TaskRecord; already: boolean } | TaskFai
 
 export interface TaskBookOptions {
   store: TaskStore;
-  /** 土台の時計（ミリ秒） */
+  /** サーバーの時計（ミリ秒） */
   now: () => number;
   /** 置き場所の名前（既定 tasks） */
   key?: string;
@@ -171,7 +171,7 @@ export function createTaskBook(opts: TaskBookOptions): TaskBook {
         if (!isTaskId(id)) return badId();
         const list = await load();
         const ex = list.find((r) => r.id === id);
-        if (!ex) return { ok: false, code: "TASK_UNKNOWN", field: "tk", message: `作業 ${id} は、この道具では使われていません（または、終わってから日数がたって消えました）` };
+        if (!ex) return { ok: false, code: "TASK_UNKNOWN", field: "tk", message: `作業 ${id} は、このツールでは使われていません（または、終わってから日数がたって消えました）` };
         if (ex.state === "ended") return { ok: true, task: ex, already: true };
         ex.state = "ended";
         ex.ended_at = opts.now();

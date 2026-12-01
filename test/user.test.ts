@@ -21,7 +21,7 @@ const rnd = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 const b64 = (o: unknown) => toBase64Url(enc.encode(JSON.stringify(o)));
 const ISS = "https://auth.example/v1";
 const AUD = "authenticated";
-const T0 = 1_800_000_000_000; // 土台の時計（ミリ秒）
+const T0 = 1_800_000_000_000; // サーバーの時計（ミリ秒）
 const S0 = T0 / 1000;
 
 type Signer = { alg: string; kid?: string; sign: (data: Uint8Array) => Promise<Uint8Array> };
@@ -120,7 +120,7 @@ const req = (body: unknown, token?: string, init: { type?: string; path?: string
 
 const draft = (over: Record<string, unknown> = {}) => ({ v: 1, l: "event", f: "event.nsc.clockin", id: "clk-00000001", b: { kind: "in" }, ...over });
 
-test("利用者の口：会社と送り手は、下書きではなくトークンから決まる", async () => {
+test("利用者向けエンドポイント：会社と送り手は、ドラフトではなくトークンから決まる", async () => {
   const s = await setup();
   const res = await s.gateway(req(draft(), await mint(s.signer, claims())));
   assert.equal(res.status, 202);
@@ -134,7 +134,7 @@ test("利用者の口：会社と送り手は、下書きではなくトーク�
   assert.equal(s.got[0]!.env.at, T0);
 });
 
-test("利用者の口：会社・送り手・時刻・署名・暗号方式を下書きに書けば拒否する（黙って書き換えない）", async () => {
+test("利用者向けエンドポイント：会社・送り手・時刻・署名・暗号方式をドラフトに書けば拒否する（黙って書き換えない）", async () => {
   const s = await setup();
   const token = await mint(s.signer, claims());
   for (const k of ["co", "by", "at", "sig", "e"]) {
@@ -147,9 +147,9 @@ test("利用者の口：会社・送り手・時刻・署名・暗号方式を�
   assert.equal(s.got.length, 0);
 });
 
-test("利用者の口：トークンが無い・壊れている・署名違い・期限切れは、本文を読む前に 401", async () => {
+test("利用者向けエンドポイント：トークンが無い・壊れている・署名違い・期限切れは、本文を読む前に 401", async () => {
   const s = await setup();
-  const other = await es256("k1"); // 同じ kid の偽の鍵
+  const other = await es256("k1"); // 同じ kid の偽のキー
   const cases: [string | undefined, string][] = [
     [undefined, "TOKEN_MISSING"],
     ["abc", "TOKEN_INVALID"],
@@ -184,20 +184,20 @@ test("トークン：発行元・宛先・開始前・長すぎる期間・本�
   assert.equal(ok.status, 202);
 });
 
-test("トークン：none と、方式の取り違え（公開鍵を共通鍵として使わせる）を拒否する", async () => {
+test("トークン：none と、方式の取り違え（公開キーを共通キーとして使わせる）を拒否する", async () => {
   const s = await setup();
   const h = b64({ alg: "none", typ: "JWT" });
   const none = `${h}.${b64(claims())}.${toBase64Url(rnd(32))}`;
   assert.equal((await s.gateway(req(draft(), none))).status, 401);
-  // HS256 は共通鍵を渡していない限り受け付けない
+  // HS256 は共通キーを渡していない限り受け付けない
   const hsSigner: Signer = { alg: "HS256", kid: "k1", sign: async (d) => new Uint8Array(await crypto.subtle.sign("HMAC", await hs256Key(rnd(32)), d as BufferSource)) };
   assert.equal((await s.gateway(req(draft(), await mint(hsSigner, claims())))).status, 401);
-  // ES256 の鍵の番号で RS256 を名乗っても使えない
+  // ES256 のキーの番号で RS256 を名乗っても使えない
   const rs = await rs256("k1");
   assert.equal((await s.gateway(req(draft(), await mint(rs.signer, claims())))).status, 401);
 });
 
-test("トークン：知らない鍵の番号は一覧を取り直すが、間隔を空ける（偽の番号で叩かせない）", async () => {
+test("トークン：知らないキーの番号は一覧を取り直すが、間隔を空ける（偽の番号で叩かせない）", async () => {
   const s = await setup();
   await s.gateway(req(draft(), await mint(s.signer, claims())));
   assert.equal(s.fetches(), 1);
@@ -213,7 +213,7 @@ test("トークン：知らない鍵の番号は一覧を取り直すが、間�
   assert.equal(s.fetches(), 3);
 });
 
-test("トークン：RS256（公開鍵の一覧）と HS256（共通鍵）も使える", async () => {
+test("トークン：RS256（公開キーの一覧）と HS256（共通キー）も使える", async () => {
   const rs = await rs256();
   const v1 = createTokenVerifier({ issuer: ISS, audience: AUD, now: () => T0, jwks: async () => ({ keys: [rs.jwk] }) });
   assert.equal((await v1.verify(await mint(rs.signer, claims()))).ok, true);
@@ -228,7 +228,7 @@ test("トークン：RS256（公開鍵の一覧）と HS256（共通鍵）も使
   assert.equal((await v2.verify(await mint(wrong, claims()))).ok, false);
 });
 
-test("利用者の口：会社が決まらない利用者は 403。鍵レーンは利用者から使えない", async () => {
+test("利用者向けエンドポイント：会社が決まらない利用者は 403。key レーンは利用者から使えない", async () => {
   const s = await setup();
   const res = await s.gateway(req(draft(), await mint(s.signer, claims({ company: undefined }))));
   assert.equal(res.status, 403);
@@ -240,7 +240,7 @@ test("利用者の口：会社が決まらない利用者は 403。鍵レーン�
   assert.equal(((await k.json()) as { code: string }).code, "LANE_NOT_ALLOWED");
 });
 
-test("利用者の口：許可表に無い形式・番号の無い下書き・規格に無い項目を拒否する", async () => {
+test("利用者向けエンドポイント：許可リストに無い形式・番号の無いドラフト・規格に無い項目を拒否する", async () => {
   const s = await setup();
   const token = await mint(s.signer, claims());
   const a = await s.gateway(req(draft({ f: "event.nsc.other" }), token));
@@ -254,7 +254,7 @@ test("利用者の口：許可表に無い形式・番号の無い下書き・�
   assert.equal(s.got.length, 0);
 });
 
-test("利用者の口：同じ番号の送り直しは 409（二重に実行しない）。他人の同じ番号は邪魔されない", async () => {
+test("利用者向けエンドポイント：同じ番号の送り直しは 409（二重に実行しない）。他人の同じ番号は邪魔されない", async () => {
   const s = await setup();
   const t1 = await mint(s.signer, claims());
   assert.equal((await s.gateway(req(draft(), t1))).status, 202);
@@ -265,7 +265,7 @@ test("利用者の口：同じ番号の送り直しは 409（二重に実行し�
   assert.equal(s.got.length, 2);
 });
 
-test("利用者の口：機密以上は土台が署名し、極秘の本文は土台が暗号化する。返事は開いた形で返す", async () => {
+test("利用者向けエンドポイント：機密以上はサーバーが署名し、極秘の本文はサーバーが暗号化する。返事は開いた形で返す", async () => {
   const s = await setup();
   const token = await mint(s.signer, claims());
   const res = await s.gateway(req(draft({ l: "record", f: "record.nsc.attendance", id: "att-00000001", c: 3, b: { minutes: 480 } }), token));
@@ -276,12 +276,12 @@ test("利用者の口：機密以上は土台が署名し、極秘の本文は�
   assert.equal(typeof env.b, "string");
   assert.equal(await verifyEnvelope(env, s.signingKey), true);
   assert.deepEqual(await readBody(env, s.sealKey), { minutes: 480 });
-  // 作った封筒は、封筒の受け口にもそのまま通る
+  // 作ったエンベロープは、エンベロープの受信エンドポイントにもそのまま通る
   const receiver = createReceiver({ formats, now: s.now, signingKey: () => s.signingKey });
   assert.equal((await receiver.receive(JSON.stringify(env))).ok, true);
 });
 
-test("利用者の口：署名用の鍵が無い会社は、機密以上を受け付けない（署名なしで流さない）", async () => {
+test("利用者向けエンドポイント：署名用のキーが無い会社は、機密以上を受け付けない（署名なしで流さない）", async () => {
   const s = await setup({ identify: (c) => ({ co: "CO_OTHER", by: String(c.sub) }) });
   const res = await s.gateway(req(draft({ c: 2 }), await mint(s.signer, claims())));
   assert.equal(res.status, 500);
@@ -289,7 +289,7 @@ test("利用者の口：署名用の鍵が無い会社は、機密以上を受�
   assert.equal(s.got.length, 0);
 });
 
-test("利用者の口：拒否の応答に、トークンも本文も返さない", async () => {
+test("利用者向けエンドポイント：拒否の応答に、トークンも本文も返さない", async () => {
   const s = await setup();
   const token = await mint(s.signer, claims());
   const res = await s.gateway(req(draft({ f: "event.nsc.secret", b: { secret: "社外秘" } }), token));
@@ -299,7 +299,7 @@ test("利用者の口：拒否の応答に、トークンも本文も返さな�
   assert.equal(res.headers.get("cache-control"), "no-store");
 });
 
-test("利用者の送り口：期限切れは一度だけトークンを取り直し、同じ番号で送り直す", async () => {
+test("利用者向けクライアント：期限切れは一度だけトークンを取り直し、同じ番号で送り直す", async () => {
   const s = await setup();
   const old = await mint(s.signer, claims({ exp: S0 - 120, iat: S0 - 700 }));
   const fresh = await mint(s.signer, claims());
@@ -326,6 +326,6 @@ test("利用者の送り口：期限切れは一度だけトークンを取り�
   assert.equal(s.got.length, 1);
 });
 
-test("利用者の送り口：https 以外には送らない", () => {
+test("利用者向けクライアント：https 以外には送らない", () => {
   assert.throws(() => createUserClient({ url: "http://hub.example/x", now: () => 0, token: async () => "" }));
 });

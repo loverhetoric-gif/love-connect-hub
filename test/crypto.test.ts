@@ -42,7 +42,7 @@ test("決まった並びの JSON：項目の順番に左右されない", () => 
 test("署名：付けて検査を通り、どこを変えても失敗する", async () => {
   const key = await importSigningKey(rnd(32));
   const signed = await signEnvelope(env, key);
-  assert.equal(env.sig, undefined, "元の封筒は書き換えない");
+  assert.equal(env.sig, undefined, "元のエンベロープは書き換えない");
   assert.ok(checkEnvelope(signed).ok);
   assert.equal(await verifyEnvelope(signed, key), true);
   assert.equal(await verifyEnvelope({ ...signed, by: "u2" }, key), false);
@@ -57,7 +57,7 @@ test("署名：付けて検査を通り、どこを変えても失敗する", as
   assert.equal(await verifyEnvelope(reordered, key), true);
 });
 
-test("署名用の鍵が短すぎるときは拒否", () => {
+test("署名用のキーが短すぎるときは拒否", () => {
   assert.throws(() => importSigningKey(rnd(16)));
 });
 
@@ -71,14 +71,14 @@ test("ハッシュ：既知の値と一致し、本文の照合ができる", as
   assert.equal(await matchesBody({ len: 5 }, data), false);
 });
 
-test("暗号化：開けるのは同じ鍵・同じ封筒だけ", async () => {
+test("暗号化：開けるのは同じキー・同じエンベロープだけ", async () => {
   const key = await importSealKey(rnd(32));
   const b = await sealBody(env, "極秘の本文", key);
   const sealed = { ...env, c: 3 as const, e: "A256GCM" as const, b };
   assert.equal(await openBodyText(sealed, key), "極秘の本文");
   // 同じ文でも毎回ちがう暗号文になる
   assert.notEqual(await sealBody(env, "極秘の本文", key), b);
-  // 別の封筒・別の会社・別の鍵・改ざんは失敗
+  // 別のエンベロープ・別の会社・別のキー・改ざんは失敗
   await assert.rejects(openBodyText({ ...sealed, id: "msg_0002" }, key));
   await assert.rejects(openBodyText({ ...sealed, co: "other" }, key));
   await assert.rejects(openBodyText(sealed, await importSealKey(rnd(32))));

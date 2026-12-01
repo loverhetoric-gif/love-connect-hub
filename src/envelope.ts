@@ -1,4 +1,4 @@
-// 封筒（全レーン共通の入れ物）の形と検査。規格書 第4章・第5章。
+// エンベロープ（全レーン共通の入れ物）の形と検査。規格書 第4章・第5章。
 // 検査は安い順に行い、本文は最後にだけ触る（速度の原則）。
 
 import {
@@ -12,7 +12,7 @@ import {
 } from "./lanes.ts";
 
 export interface Envelope {
-  /** 規格版 */
+  /** 規格バージョン */
   v: number;
   /** レーン */
   l: LaneName;
@@ -20,13 +20,13 @@ export interface Envelope {
   f: string;
   /** 一意の番号。重複防止に使う */
   id: string;
-  /** 作業 ID（第2版から。第22章）。ほかの道具・アプリと相互に分け合う */
+  /** 作業 ID（バージョン 2 から。第22章）。ほかのツール・アプリと相互に分け合う */
   tk?: string;
   /** 会社 ID */
   co: string;
   /** 送り手（利用者・ハブ・機器の ID） */
   by: string;
-  /** 土台が付けた時刻（ミリ秒） */
+  /** サーバーが付けた時刻（ミリ秒） */
   at: number;
   /** 機密度 0:公開 1:社内 2:機密 3:極秘 */
   c: Classification;
@@ -38,7 +38,7 @@ export interface Envelope {
   ret?: number;
   /** 順番 */
   sq?: number;
-  /** 元の版（同期・更新のとき） */
+  /** 元のバージョン（同期・更新のとき） */
   bv?: number;
   /** 本文の置き場所 */
   ref?: string;
@@ -116,12 +116,12 @@ export function bodyBytes(b: unknown): number {
 }
 
 /**
- * 封筒を検査する。通れば同じ封筒を返す（書き換えない）。
- * 受け口は、これより前に「受け取った全体の長さ」で上限を確かめておく。
+ * エンベロープを検査する。通れば同じエンベロープを返す（書き換えない）。
+ * 受信エンドポイントは、これより前に「受け取った全体の長さ」で上限を確かめておく。
  */
 export function checkEnvelope(input: unknown, opts: CheckOptions = {}): CheckResult {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    return fail("NOT_OBJECT", "", "封筒の形ではありません");
+    return fail("NOT_OBJECT", "", "エンベロープの形ではありません");
   }
   const o = input as Record<string, unknown>;
 
@@ -130,11 +130,11 @@ export function checkEnvelope(input: unknown, opts: CheckOptions = {}): CheckRes
     if (!FIELDS.has(k)) return fail("UNKNOWN_FIELD", k, `規格に無い項目です：${k}`);
   }
 
-  // 2. 版とレーン
-  if (typeof o.v !== "number" || !SPEC_VERSIONS.includes(o.v)) return fail("BAD_VERSION", "v", "対応していない規格版です");
-  // 作業 ID は第2版から。第1版の封筒に付いていれば、第1版の受け口と同じく、規格に無い項目として拒否する
+  // 2. バージョンとレーン
+  if (typeof o.v !== "number" || !SPEC_VERSIONS.includes(o.v)) return fail("BAD_VERSION", "v", "対応していない規格バージョンです");
+  // 作業 ID はバージョン 2 から。バージョン 1 のエンベロープに付いていれば、バージョン 1 の受信エンドポイントと同じく、規格に無い項目として拒否する
   if (o.tk !== undefined) {
-    if (o.v < 2) return fail("UNKNOWN_FIELD", "tk", "作業 ID（tk）は第2版の封筒だけに付けられます");
+    if (o.v < 2) return fail("UNKNOWN_FIELD", "tk", "作業 ID（tk）はバージョン 2 のエンベロープだけに付けられます");
     if (typeof o.tk !== "string" || !TASK_ID_RE.test(o.tk)) return fail("BAD_FIELD", "tk", "作業 ID は w- と英数字 8 文字です（例 w-a1B2c3D4）");
   }
   if (!isLane(o.l)) return fail("BAD_LANE", "l", "規格に無いレーンです");
@@ -161,7 +161,7 @@ export function checkEnvelope(input: unknown, opts: CheckOptions = {}): CheckRes
   if (o.ap !== undefined && typeof o.ap !== "boolean") return fail("BAD_FIELD", "ap", "承認の指定が正しくありません");
   if (o.ret !== undefined && !isUint(o.ret, RETENTION_MAX_SEC)) return fail("BAD_FIELD", "ret", "保存期間が正しくありません");
   if (o.sq !== undefined && !isUint(o.sq)) return fail("BAD_FIELD", "sq", "順番が正しくありません");
-  if (o.bv !== undefined && !isUint(o.bv)) return fail("BAD_FIELD", "bv", "元の版が正しくありません");
+  if (o.bv !== undefined && !isUint(o.bv)) return fail("BAD_FIELD", "bv", "元のバージョンが正しくありません");
   if (o.ref !== undefined && (typeof o.ref !== "string" || !REF_RE.test(o.ref))) return fail("BAD_FIELD", "ref", "置き場所が正しくありません");
   if (o.len !== undefined && !isUint(o.len)) return fail("BAD_FIELD", "len", "大きさが正しくありません");
   if (o.h !== undefined && (typeof o.h !== "string" || !HASH_RE.test(o.h))) return fail("BAD_FIELD", "h", "ハッシュが正しくありません");
@@ -176,7 +176,7 @@ export function checkEnvelope(input: unknown, opts: CheckOptions = {}): CheckRes
   // 7. 機密性
   const c = o.c as Classification;
   if (c < lane.minClass) return fail("CLASS_TOO_LOW", "c", "このレーンの機密度の下限を下回っています");
-  if (o.l === "key" && o.ret !== undefined && o.ret !== 0) return fail("BAD_FIELD", "ret", "鍵レーンは保存できません");
+  if (o.l === "key" && o.ret !== undefined && o.ret !== 0) return fail("BAD_FIELD", "ret", "key レーンは保存できません");
   if (c >= 2 && o.sig === undefined) return fail("SIGNATURE_REQUIRED", "sig", "機密以上は署名が必須です");
 
   // 8. 見出しの大きさ（本文を除く）
@@ -198,7 +198,7 @@ export function checkEnvelope(input: unknown, opts: CheckOptions = {}): CheckRes
   return { ok: true, env: o as unknown as Envelope };
 }
 
-/** 締め切りを過ぎたか。時刻は外から渡す（土台の時計） */
+/** 締め切りを過ぎたか。時刻は外から渡す（サーバーの時計） */
 export function isExpired(env: Envelope, now: number): boolean {
   const dl = env.dl ?? LANES[env.l].deadlineMs;
   return dl > 0 && now > env.at + dl;

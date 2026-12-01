@@ -1,11 +1,11 @@
 // 映像・音声のリアルタイム通信（規格書 第23章）。WEB 会議と遠隔支援（リモートアシスタント）に使う。
 // WARPHOLE.（iPhone から Mac を操作するアプリ）で実際に動いている作りを、共通の決まりにしたもの。
-//  - 映像と音声は端末どうしで直接送る（WebRTC）。直接つながらないときだけ中継（TURN）を通す。土台・部屋は映像を通さない
-//  - つなぐための連絡は、第21章の端末の鍵で署名する。連絡の中の SDP（暗号の鍵の指紋を含む）も署名に入るので、部屋や中継が割り込めない
+//  - 映像と音声は端末どうしで直接送る（WebRTC）。直接つながらないときだけ中継（TURN）を通す。サーバー・部屋は映像を通さない
+//  - つなぐための連絡は、第21章の端末のキーで署名する。連絡の中の SDP（暗号のキーの指紋を含む）も署名に入るので、部屋や中継が割り込めない
 //  - 回線が変わっても、つながったまま通り道を張り替える
 //  - 映像は HEVC → H.264 High の順に優先し、回線と用途に合わせて送る量を抑える
 //  - 操作は 2 本の道：確実に届ける ctl と、欠けたら捨てる mv
-//  - 遠隔支援の操作は、支援される本人が承認の鍵（生体認証）で許したときだけ
+//  - 遠隔支援の操作は、支援される本人が承認のキー（生体認証）で許したときだけ
 // 外部部品は入れず、Web Crypto と文字の処理だけで書く。WebRTC そのものは各端末（ブラウザ・iPhone・Android）のものを使う。
 
 import { canonicalJson, toBase64Url } from "./crypto.ts";
@@ -27,16 +27,16 @@ export interface RtcMessage {
   t: RtcType;
   /** 部屋の番号 */
   room: string;
-  /** 送り手の端末の公開鍵 */
+  /** 送り手の端末の公開キー */
   from: string;
-  /** 受け手の端末の公開鍵 */
+  /** 受け手の端末の公開キー */
   to: string;
   /** 時刻（ミリ秒） */
   ts: number;
   /** 使い捨ての番号（16 バイトの base64url） */
   n: string;
   b: Record<string, unknown>;
-  /** 送り手の端末の鍵の署名（r||s の base64url） */
+  /** 送り手の端末のキーの署名（r||s の base64url） */
   sig: string;
 }
 
@@ -95,7 +95,7 @@ function bodyProblem(t: RtcType, b: Record<string, unknown>): string | undefined
 }
 
 export interface RtcVerifierOptions {
-  /** 自分の端末の公開鍵（宛先がこれでない連絡は捨てる） */
+  /** 自分の端末の公開キー（宛先がこれでない連絡は捨てる） */
   me: string;
   /** 自分が入っている部屋 */
   room: string;
@@ -124,7 +124,7 @@ export function createRtcVerifier(o: RtcVerifierOptions): { verify(raw: unknown)
       const now = o.now();
       if (Math.abs(now - m.ts) > skew) return bad("RTC_CLOCK", "時刻がずれています");
       const p = bodyProblem(m.t, m.b);
-      // SDP の中身（暗号の鍵の指紋）の問題だけを RTC_SDP にする。そのほかの形の違いは RTC_BAD
+      // SDP の中身（暗号のキーの指紋）の問題だけを RTC_SDP にする。そのほかの形の違いは RTC_BAD
       if (p) return bad((m.t === "offer" || m.t === "answer") && typeof m.b.sdp === "string" && sdpProblem(m.b.sdp) === p ? "RTC_SDP" : "RTC_BAD", p);
       if (!(await verifyDeviceSignature(m.from, m.sig, rtcSignedText(m)))) return bad("RTC_SIGNATURE", "署名が合いません");
       if (!(await nonces.first(m.room, `${m.from}\0${m.n}`, now))) return bad("RTC_REPLAY", "同じ連絡が使い回されました");
@@ -135,7 +135,7 @@ export function createRtcVerifier(o: RtcVerifierOptions): { verify(raw: unknown)
 
 // ---- SDP（つなぎ方の取り決め） ----
 
-/** SDP の暗号の鍵の指紋（a=fingerprint）を取り出す */
+/** SDP の暗号のキーの指紋（a=fingerprint）を取り出す */
 export function sdpFingerprints(sdp: string): { hash: string; value: string }[] {
   const out: { hash: string; value: string }[] = [];
   for (const line of sdp.split(/\r?\n/)) {
@@ -145,10 +145,10 @@ export function sdpFingerprints(sdp: string): { hash: string; value: string }[] 
   return out;
 }
 
-/** SDP の安全の確かめ：暗号の鍵の指紋が 1 つ以上あり、すべて SHA-256 以上で、同じ鍵を指す */
+/** SDP の安全の確かめ：暗号のキーの指紋が 1 つ以上あり、すべて SHA-256 以上で、同じキーを指す */
 export function sdpProblem(sdp: string): string | undefined {
   const fps = sdpFingerprints(sdp);
-  if (fps.length === 0) return "暗号の鍵の指紋がありません";
+  if (fps.length === 0) return "暗号のキーの指紋がありません";
   if (fps.some((f) => !["sha-256", "sha-384", "sha-512"].includes(f.hash))) return "弱い指紋（SHA-1 など）は使えません";
   if (new Set(fps.map((f) => f.hash + " " + f.value)).size !== 1) return "指紋が食い違っています";
   return undefined;
@@ -307,12 +307,12 @@ export function checkAssistSignal(channel: "ctl" | "mv", scope: RtcScope | undef
 // ---- 遠隔操作の許可（本人の承認） ----
 
 /**
- * 遠隔操作の許可を確かめる。許可は、支援される本人が承認の鍵（使うたびに生体認証。第21章）で署名した grant の連絡。
- * 確かめること：連絡の署名・送り手が本人の承認の鍵・宛先が支援する人・接続の番号・期限（今より後で、最長 30 分）
+ * 遠隔操作の許可を確かめる。許可は、支援される本人が承認のキー（使うたびに生体認証。第21章）で署名した grant の連絡。
+ * 確かめること：連絡の署名・送り手が本人の承認のキー・宛先が支援する人・接続の番号・期限（今より後で、最長 30 分）
  */
 export async function verifyControlGrant(p: {
   grant: RtcMessage;
-  /** 支援される本人の承認の鍵（use = approve の公開鍵） */
+  /** 支援される本人の承認のキー（use = approve の公開キー） */
   approverKeys: readonly string[];
   supporter: string;
   sid: string;
@@ -320,7 +320,7 @@ export async function verifyControlGrant(p: {
 }): Promise<{ ok: true; scope: RtcScope; until: number } | { ok: false; code: RtcCode; message: string }> {
   const g = p.grant;
   if (!g || g.t !== "grant" || g.v !== 1 || !g.b || bodyProblem("grant", g.b)) return { ok: false, code: "RTC_GRANT", message: "許可の形が違います" };
-  if (!p.approverKeys.includes(g.from)) return { ok: false, code: "RTC_GRANT", message: "本人の承認の鍵で署名されていません" };
+  if (!p.approverKeys.includes(g.from)) return { ok: false, code: "RTC_GRANT", message: "本人の承認のキーで署名されていません" };
   if (g.to !== p.supporter || g.b.sid !== p.sid) return { ok: false, code: "RTC_GRANT", message: "別の相手・別の接続への許可です" };
   const until = g.b.until as number;
   if (until <= p.now || until - g.ts > RTC_GRANT_MAX_MS || g.ts > p.now + RTC_SKEW_MS) return { ok: false, code: "RTC_GRANT", message: "許可の期限が切れているか、長すぎます" };

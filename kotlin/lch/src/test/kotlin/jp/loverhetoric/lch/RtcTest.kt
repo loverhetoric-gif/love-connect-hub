@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** 映像・音声のリアルタイム通信（規格書 第23章）。TypeScript 版と同じ決まりか、TypeScript が署名した見本で確かめる（Swift 版の RtcTests と同じ） */
+/** 映像・音声のリアルタイム通信（規格書 第23章）。TypeScript 実装と同じ決まりか、TypeScript が署名したサンプルで確かめる（Swift 実装の RtcTests と同じ） */
 class RtcTest {
     @Suppress("UNCHECKED_CAST")
     private val v: Map<String, Any?> by lazy {
@@ -36,7 +36,7 @@ class RtcTest {
     @Test fun verifiesTypeScriptGrant() {
         @Suppress("UNCHECKED_CAST") val keys = v["approverKeys"] as List<String>
         assertEquals(HubRtc.Grant("point", now + 600_000), HubRtc.verifyControlGrant(obj("grant"), keys, v["supporter"] as String, "sid-vector01", now + 1000))
-        assertNull("承認の鍵の一覧に無い", HubRtc.verifyControlGrant(obj("grant"), emptyList(), v["supporter"] as String, "sid-vector01", now + 1000))
+        assertNull("承認のキーの一覧に無い", HubRtc.verifyControlGrant(obj("grant"), emptyList(), v["supporter"] as String, "sid-vector01", now + 1000))
         assertNull("期限切れ", HubRtc.verifyControlGrant(obj("grant"), keys, v["supporter"] as String, "sid-vector01", now + 700_000))
     }
 

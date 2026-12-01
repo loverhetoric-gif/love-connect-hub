@@ -31,14 +31,14 @@ test("レーンはちょうど 8 本で、優先度が重ならない", () => {
   assert.ok(Object.isFrozen(LANES) && Object.isFrozen(LANES.key));
 });
 
-test("正しい封筒は通り、中身を書き換えない", () => {
+test("正しいエンベロープは通り、中身を書き換えない", () => {
   const e = base();
   const r = checkEnvelope(e);
   assert.ok(r.ok);
   if (r.ok) assert.equal(r.env, e);
 });
 
-test("封筒でないものは拒否する", () => {
+test("エンベロープでないものは拒否する", () => {
   for (const x of [null, 1, "a", [], undefined]) assert.equal(code(x), "NOT_OBJECT");
 });
 
@@ -48,8 +48,8 @@ test("規格に無い項目は拒否する（__proto__ を含む）", () => {
   assert.equal(code(polluted), "UNKNOWN_FIELD");
 });
 
-test("規格版とレーンの検査", () => {
-  // 第1版・第2版を受け付ける（第10章・第22章）。それ以外は拒否
+test("規格バージョンとレーンの検査", () => {
+  // バージョン 1・バージョン 2 を受け付ける（第10章・第22章）。それ以外は拒否
   assert.equal(code(base({ v: 2 })), "OK");
   for (const v of [0, 3, "1", 1.5, null]) assert.equal(code(base({ v })), "BAD_VERSION", String(v));
   assert.equal(code(base({ l: "video" })), "BAD_LANE");
@@ -74,14 +74,14 @@ test("見出しの項目の形", () => {
   assert.equal(code(base({ ref: "has space" })), "BAD_FIELD");
 });
 
-test("形式の許可表を渡したら、無い形式はすべて拒否する", () => {
+test("形式の許可リストを渡したら、無い形式はすべて拒否する", () => {
   const formats = { record: new Set(["record.nsc.attendance"]) };
   assert.equal(code(base(), { formats }), "OK");
   assert.equal(code(base({ f: "record.nsc.cases" }), { formats }), "FORMAT_NOT_ALLOWED");
   assert.equal(code(base({ l: "event", f: "event.a.b", c: 0 }), { formats }), "FORMAT_NOT_ALLOWED");
 });
 
-test("鍵レーン：値を運べず、極秘・保存なし・署名が必須", () => {
+test("key レーン：値を運べず、極秘・保存なし・署名が必須", () => {
   const key = { l: "key", f: "key.github.token", c: 3, b: undefined, ref: "linings:key/abc", sig: SIG };
   assert.equal(code(base(key)), "OK");
   assert.equal(code(base({ ...key, c: 2 })), "CLASS_TOO_LOW");
@@ -99,7 +99,7 @@ test("メディアレーン：本文は直接持ち込まず、大きさとハ�
   assert.equal(code(base({ ...m, b: "x" })), "BODY_FORBIDDEN");
 });
 
-test("ストリーミングと同期は順番が必須、同期は元の版も必須", () => {
+test("ストリーミングと同期は順番が必須、同期は元のバージョンも必須", () => {
   assert.equal(code(base({ l: "stream", f: "stream.audio.opus", c: 0 })), "MISSING_FIELD");
   assert.equal(code(base({ l: "stream", f: "stream.audio.opus", c: 0, sq: 0 })), "OK");
   assert.equal(code(base({ l: "sync", f: "sync.doc.text", sq: 1 })), "MISSING_FIELD");
@@ -143,7 +143,7 @@ test("締め切り：既定値と指定値、締め切りなし", () => {
   assert.equal(isExpired({ ...e, l: "event" }, 1e15), false);
 });
 
-test("保存期間：鍵は常に 0、ほかは指定値か既定値", () => {
+test("保存期間：キーは常に 0、ほかは指定値か既定値", () => {
   const e = base() as unknown as Envelope;
   assert.equal(retentionOf({ ...e, l: "key" }), 0);
   assert.equal(retentionOf({ ...e, ret: 5 }), 5);

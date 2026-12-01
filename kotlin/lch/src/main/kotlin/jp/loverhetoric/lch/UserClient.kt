@@ -5,8 +5,8 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 
-// アプリ側の送り口（規格書 第18章・第21章）。src/user.ts の createUserClient・swift/ の HubUserClient と同じ動きにする。
-// - 署名用・暗号化用の鍵は持たない。ログインのトークンだけを付ける（端末の鍵は、端末の証明にだけ使う）
+// アプリ側の送信クライアント（規格書 第18章・第21章）。src/user.ts の createUserClient・swift/ の HubUserClient と同じ動きにする。
+// - 署名用・暗号化用のキーは持たない。ログインのトークンだけを付ける（端末のキーは、端末の証明にだけ使う）
 // - 一時的な失敗だけを、同じ番号でやり直す
 // - 期限切れ（TOKEN_EXPIRED）のときだけ、トークンを取り直して一度だけ送り直す
 // - 受け取り済み（409 DUPLICATE）は、届いたものとして扱う
@@ -15,13 +15,13 @@ import java.net.URL
 /** 届いた返事 */
 data class HttpReply(val status: Int, val headers: Map<String, String>, val body: String)
 
-/** 通信の口（差し替えられる。試験では偽物を使う） */
+/** トランスポート（差し替えられる。試験では偽物を使う） */
 fun interface HubTransport {
     @Throws(IOException::class)
     fun post(url: URL, headers: Map<String, String>, body: ByteArray): HttpReply
 }
 
-/** 標準の HttpURLConnection を使う通信の口。転送（リダイレクト）は追わない */
+/** 標準の HttpURLConnection を使うトランスポート。転送（リダイレクト）は追わない */
 object UrlConnectionTransport : HubTransport {
     override fun post(url: URL, headers: Map<String, String>, body: ByteArray): HttpReply {
         val c = url.openConnection() as HttpURLConnection
@@ -47,9 +47,9 @@ object UrlConnectionTransport : HubTransport {
 sealed class HubSendResult {
     /** 届いた。duplicate は、前の送信がすでに届いていたとき */
     data class Delivered(val id: String, val at: Long?, val body: Any?, val duplicate: Boolean, val attempts: Int) : HubSendResult()
-    /** 断られた・届かなかった。code は土台の拒否の名前（分かるとき） */
+    /** 断られた・届かなかった。code はサーバーの拒否の名前（分かるとき） */
     data class Failed(val status: Int, val code: String?, val attempts: Int) : HubSendResult()
-    /** 送る前に止めた（下書きの誤り） */
+    /** 送る前に止めた（ドラフトの誤り） */
     data class Invalid(val error: DraftError) : HubSendResult()
 }
 
@@ -63,7 +63,7 @@ data class RetryPolicy(val attempts: Int = 4, val baseMs: Long = 200, val maxMs:
 class HubUserClient(
     url: String,
     private val token: (refresh: Boolean) -> String,
-    /** 端末の鍵（規格書 第21章）。渡すと、送るたびにトークンと本文に結び付いた端末の証明（lch-device）を付ける */
+    /** 端末のキー（規格書 第21章）。渡すと、送るたびにトークンと本文に結び付いた端末の証明（lch-device）を付ける */
     private val device: HubDeviceKey? = null,
     private val transport: HubTransport = UrlConnectionTransport,
     private val retry: RetryPolicy = RetryPolicy(),
@@ -91,7 +91,7 @@ class HubUserClient(
                 while (true) {
                     val tok = token(refreshed)
                     val headers = linkedMapOf("content-type" to "application/json", "authorization" to "Bearer $tok")
-                    // 端末の証明は、送り直しのたびに新しい時刻・番号で作り直す（下書きの番号は同じ）
+                    // 端末の証明は、送り直しのたびに新しい時刻・番号で作り直す（ドラフトの番号は同じ）
                     if (device != null) headers[DEVICE_HEADER] = hubDeviceProof(device, "POST", target.path, tok, body, now())
                     val res = transport.post(target, headers, body)
                     status = res.status
@@ -129,17 +129,17 @@ class HubUserClient(
         }
 
         /**
-         * 端末を登録する（規格書 第21章）。code は別の画面の QR などで受け取った使い捨ての合言葉。co・by はログインした本人のもの。
-         * 承認の鍵（use = approve）の登録は、AndroidKeystoreDeviceKey.signWithBiometric で署名した本文を enrollSigned で送る
+         * 端末を登録する（規格書 第21章）。code は別の画面の QR などで受け取った使い捨てのペアリングコード。co・by はログインした本人のもの。
+         * 承認のキー（use = approve）の登録は、AndroidKeystoreDeviceKey.signWithBiometric で署名した本文を enrollSigned で送る
          */
         fun enroll(url: String, token: String, device: HubDeviceKey, co: String, by: String, code: String, use: String = "device", transport: HubTransport = UrlConnectionTransport): HubSendResult {
             val req: MutableMap<String, Any?> = LinkedHashMap(hubPairingRequest(device, co, by, use, code))
-            // Android Keystore の鍵は、鍵の証明書の鎖も送る（土台が金庫の部品で作られたことを確かめる。規格書 第21章）
+            // Android Keystore のキーは、キーの証明書チェーンも送る（サーバーがセキュアハードウェアで作られたことを確かめる。規格書 第21章）
             if (device is AndroidKeystoreDeviceKey) req["att"] = linkedMapOf("platform" to "android", "chain" to device.attestationChain())
             return enrollSigned(url, token, req, device.publicKey, transport)
         }
 
-        /** 署名済みの登録の本文を送る（承認の鍵は、signWithBiometric で署名した本文に att を添えて送る） */
+        /** 署名済みの登録の本文を送る（承認のキーは、signWithBiometric で署名した本文に att を添えて送る） */
         fun enrollSigned(url: String, token: String, request: Map<String, Any?>, pub: String, transport: HubTransport = UrlConnectionTransport): HubSendResult {
             val target = try { checkedUrl(url) } catch (e: DraftError) { return HubSendResult.Invalid(e) }
             return try {

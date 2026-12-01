@@ -41,7 +41,7 @@ object HubRtc {
         return m
     }
 
-    /** 端末の公開鍵（base64url の 65 バイト）で、r||s の署名を確かめる */
+    /** 端末の公開キー（base64url の 65 バイト）で、r||s の署名を確かめる */
     fun verifySignature(pub: String, sig: String, message: String): Boolean = runCatching {
         val p = Base64.getUrlDecoder().decode(pub); val s = Base64.getUrlDecoder().decode(sig)
         if (p.size != 65 || p[0] != 0x04.toByte() || s.size != 64) return false
@@ -52,7 +52,7 @@ object HubRtc {
         Signature.getInstance("SHA256withECDSA").apply { initVerify(key); update(message.toByteArray()) }.verify(byteArrayOf(0x30, (r.size + ss.size).toByte()) + r + ss)
     }.getOrDefault(false)
 
-    /** SDP の安全の確かめ：暗号の鍵の指紋が 1 つ以上あり、すべて SHA-256 以上で、同じ鍵を指す。通れば null */
+    /** SDP の安全の確かめ：暗号のキーの指紋が 1 つ以上あり、すべて SHA-256 以上で、同じキーを指す。通れば null */
     fun sdpProblem(sdp: String): String? {
         val fps = mutableListOf<String>()
         for (line in sdp.split("\n")) {
@@ -64,7 +64,7 @@ object HubRtc {
             if (hash !in setOf("sha-256", "sha-384", "sha-512")) return "弱い指紋（SHA-1 など）は使えません"
             fps += hash + " " + parts[1].uppercase()
         }
-        if (fps.isEmpty()) return "暗号の鍵の指紋がありません"
+        if (fps.isEmpty()) return "暗号のキーの指紋がありません"
         if (fps.toSet().size != 1) return "指紋が食い違っています"
         return null
     }
@@ -139,7 +139,7 @@ object HubRtc {
 
     data class Grant(val scope: String, val until: Long)
 
-    /** 支援される本人の承認の鍵で署名した grant を確かめる（src/rtc.ts の verifyControlGrant と同じ）。通れば範囲と期限、通らなければ null */
+    /** 支援される本人の承認のキーで署名した grant を確かめる（src/rtc.ts の verifyControlGrant と同じ）。通れば範囲と期限、通らなければ null */
     fun verifyControlGrant(g: Map<String, Any?>, approverKeys: List<String>, supporter: String, sid: String, now: Long): Grant? {
         if (g["t"] != "grant" || (g["v"] as? Number)?.toInt() != 1) return null
         val from = g["from"] as? String ?: return null

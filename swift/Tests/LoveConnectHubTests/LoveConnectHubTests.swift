@@ -5,7 +5,7 @@ import FoundationNetworking
 import XCTest
 @testable import LoveConnectHub
 
-/// 偽の通信の口。決めた順に応答を返し、届いた要求を覚える
+/// 偽のトランスポート。決めた順に応答を返し、届いた要求を覚える
 final class FakeTransport: HubTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var replies: [(Int, String, [String: String])]
@@ -72,7 +72,7 @@ final class DraftTests: XCTestCase {
     }
 
     func testTaskIdMakesVersion2AndIsChecked() throws {
-        // 作業 ID を付けると第2版、付けなければ第1版のまま（規格書 第22章）
+        // 作業 ID を付けるとバージョン 2、付けなければバージョン 1 のまま（規格書 第22章）
         let plain = Draft(lane: .record, format: "record.attendance.clockin", id: "clk-00000001")
         XCTAssertEqual(plain.v, 1)
         let tagged = Draft(lane: .record, format: "record.attendance.clockin", id: "clk-00000001", task: "w-Ab12Cd34")
@@ -190,7 +190,7 @@ final class Clock: @unchecked Sendable {
 }
 
 #if canImport(CryptoKit)
-/// 端末の鍵（規格書 第21章）
+/// 端末のキー（規格書 第21章）
 final class DeviceKeyTests: XCTestCase {
     func testProofHeaderShape() throws {
         let key = SoftwareDeviceKey()
@@ -216,7 +216,7 @@ final class DeviceKeyTests: XCTestCase {
         let p0 = t.requests[0].value(forHTTPHeaderField: "lch-device"), p1 = t.requests[1].value(forHTTPHeaderField: "lch-device")
         XCTAssertNotNil(p0)
         XCTAssertNotEqual(p0, p1, "送り直しでは番号が変わる")
-        XCTAssertEqual(t.body(0)["id"] as? String, t.body(1)["id"] as? String, "下書きの番号は同じ")
+        XCTAssertEqual(t.body(0)["id"] as? String, t.body(1)["id"] as? String, "ドラフトの番号は同じ")
     }
 
     func testPairingRequestShape() throws {
@@ -235,12 +235,12 @@ final class DeviceKeyTests: XCTestCase {
 }
 #endif
 
-/// 本物の受け口（TypeScript）との相互の確認。LCH_INTEROP_URL と LCH_INTEROP_TOKEN があるときだけ動く
+/// 本物の受信エンドポイント（TypeScript）との相互の確認。LCH_INTEROP_URL と LCH_INTEROP_TOKEN があるときだけ動く
 final class InteropTests: XCTestCase {
     func testTalksToTypeScriptGateway() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let u = env["LCH_INTEROP_URL"], let tok = env["LCH_INTEROP_TOKEN"], let url = URL(string: u) else {
-            throw XCTSkip("相互の確認の受け口がありません")
+            throw XCTSkip("相互の確認の受信エンドポイントがありません")
         }
         let c = try HubUserClient(url: url, token: { _ in tok })
         let id = newMessageId()
@@ -249,16 +249,16 @@ final class InteropTests: XCTestCase {
         XCTAssertEqual(gotId, id)
         XCTAssertNotNil(at)
         XCTAssertFalse(dup)
-        // 会社と送り手は、トークンから土台が付けたもの
+        // 会社と送り手は、トークンからサーバーが付けたもの
         XCTAssertEqual(body, ["echo": ["kind": "in", "minutes": 480], "by": "swift-user", "co": "CO_TEST"])
         // 同じ番号の送り直しは、届いたものとして扱われる
         let again = await c.send(Draft(lane: .record, format: "record.attendance.clockin", id: id, body: ["kind": "in", "minutes": 480]))
         XCTAssertEqual(again, .delivered(id: id, at: nil, body: nil, duplicate: true, attempts: 1))
-        // 作業 ID を付けた下書きは第2版で届き、作業 ID はそのまま正式な封筒に入る（規格書 第22章）
+        // 作業 ID を付けたドラフトはバージョン 2 で届き、作業 ID はそのまま正式なエンベロープに入る（規格書 第22章）
         let tagged = await c.send(Draft(lane: .record, format: "record.attendance.clockin", body: ["kind": "out"], task: "w-Sw1ftT4k"))
-        guard case let .delivered(_, _, tbody, _, _) = tagged else { return XCTFail("作業 ID の付いた下書きが届かなかった：\(tagged)") }
+        guard case let .delivered(_, _, tbody, _, _) = tagged else { return XCTFail("作業 ID の付いたドラフトが届かなかった：\(tagged)") }
         XCTAssertEqual(tbody, ["echo": ["kind": "out"], "by": "swift-user", "co": "CO_TEST", "tk": "w-Sw1ftT4k", "v": 2])
-        // 許可表に無い形式は断られる
+        // 許可リストに無い形式は断られる
         let denied = await c.send(Draft(lane: .record, format: "record.attendance.other"))
         XCTAssertEqual(denied, .failed(status: 403, code: "FORMAT_NOT_ALLOWED", attempts: 1))
         // トークンが違えば断られる
@@ -268,11 +268,11 @@ final class InteropTests: XCTestCase {
     }
 
     #if canImport(CryptoKit)
-    /// 端末の鍵：登録してから、端末の証明つきで送る（本物の受け口が署名を確かめる）
+    /// 端末のキー：登録してから、端末の証明つきで送る（本物の受信エンドポイントが署名を確かめる）
     func testDeviceKeyWithTypeScriptGateway() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let u = env["LCH_INTEROP_URL"], let tok = env["LCH_INTEROP_TOKEN"], let code = env["LCH_INTEROP_CODE"], let base = URL(string: u) else {
-            throw XCTSkip("相互の確認の受け口がありません")
+            throw XCTSkip("相互の確認の受信エンドポイントがありません")
         }
         let deviceUrl = base.deletingLastPathComponent().appendingPathComponent("device")
         let userDevice = base.deletingLastPathComponent().appendingPathComponent("user-device")
@@ -281,10 +281,10 @@ final class InteropTests: XCTestCase {
         let before = try HubUserClient(url: userDevice, token: { _ in tok }, device: key)
         let r0 = await before.send(Draft(lane: .record, format: "record.attendance.clockin"))
         XCTAssertEqual(r0, .failed(status: 403, code: "DEVICE_UNKNOWN", attempts: 1))
-        // 合言葉で登録する
+        // ペアリングコードで登録する
         let e = await HubUserClient.enroll(url: deviceUrl, token: tok, device: key, co: "CO_TEST", by: "swift-user", code: code)
         guard case .delivered = e else { return XCTFail("登録できなかった：\(e)") }
-        // 同じ合言葉の 2 回目は断られる
+        // 同じペアリングコードの 2 回目は断られる
         let e2 = await HubUserClient.enroll(url: deviceUrl, token: tok, device: SoftwareDeviceKey(), co: "CO_TEST", by: "swift-user", code: code)
         XCTAssertEqual(e2, .failed(status: 403, code: "PAIR_CODE", attempts: 1))
         // 登録した端末から送れる

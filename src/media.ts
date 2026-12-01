@@ -1,5 +1,5 @@
 // メディアの分割と組み立て。規格書 第3章・第12章。
-// 本文は封筒に入れず、1 MiB ずつに分けて置き場所へ送る。
+// 本文はエンベロープに入れず、1 MiB ずつに分けて置き場所へ送る。
 // 受け手は、順番が前後しても組み立て、最後に大きさとハッシュで照合してから使う。
 
 import { MEDIA_CHUNK_BYTES } from "./lanes.ts";
@@ -17,7 +17,7 @@ export function* splitMedia(bytes: Uint8Array, chunk = MEDIA_CHUNK_BYTES): Gener
   for (let sq = 0; sq < n; sq++) yield { sq, bytes: bytes.subarray(sq * chunk, Math.min(bytes.byteLength, (sq + 1) * chunk)) };
 }
 
-/** 送る前に、大きさとハッシュを求める（封筒の len・h に入れる） */
+/** 送る前に、大きさとハッシュを求める（エンベロープの len・h に入れる） */
 export async function describeMedia(bytes: Uint8Array): Promise<{ len: number; h: string }> {
   return { len: bytes.byteLength, h: await sha256Hex(bytes) };
 }
@@ -31,7 +31,7 @@ export interface MediaAssembler {
   finish(): Promise<Uint8Array>;
 }
 
-/** 組み立てる。上限（既定 100 MiB）を超える大きさの封筒は、受け取る前に断る */
+/** 組み立てる。上限（既定 100 MiB）を超える大きさのエンベロープは、受け取る前に断る */
 export function createMediaAssembler(
   env: Pick<Envelope, "len" | "h">,
   opts: { maxBytes?: number; chunk?: number } = {},

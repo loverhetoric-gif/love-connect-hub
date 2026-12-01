@@ -1,30 +1,30 @@
 // 映像・音声の部屋（規格書 第23章）。参加者の出入りを知らせ、つなぐための連絡（署名つき）を相手に渡すだけ。映像・音声は通さない。
 // 置き場所に依存しない形で書き、Cloudflare では Durable Objects に置く（adapters/cloudflare/rtc.ts）。試験では偽の接続で動かす。
-// 入ってよいか（ログイン・端末の証明・同じ会社か）は、部屋に入る前に土台が確かめて、確かめた本人（co・by・pub）を渡す。
+// 入ってよいか（ログイン・端末の証明・同じ会社か）は、部屋に入る前にサーバーが確かめて、確かめた本人（co・by・pub）を渡す。
 // 部屋は連絡の中身を変えられない（署名は端から端まで。受け手が createRtcVerifier で確かめる）。送り手のなりすましだけは、ここでも止める。
 
 import { type IceServer, RTC_MESSAGE_MAX } from "./rtc.ts";
 
 export type RtcPurpose = "meeting" | "assist";
 
-/** 部屋に入る本人（土台が確かめたもの） */
+/** 部屋に入る本人（サーバーが確かめたもの） */
 export interface RtcPeer {
   co: string;
   by: string;
-  /** 端末の鍵（第21章の送るための鍵）の公開鍵 */
+  /** 端末のキー（第21章の送るためのキー）の公開キー */
   pub: string;
   /** 画面に出す名前（64 文字まで） */
   name?: string;
 }
 
-/** 参加者へ送る口 */
+/** 参加者へ送る関数 */
 export interface RtcSink {
   send(text: string): void;
   close(code: number, reason: string): void;
 }
 
 export const RTC_ROOM_LIMITS = Object.freeze({
-  /** 直接つなぐ（全員が全員とつなぐ）会議の人数の上限。これより多い会議は、映像を配る中継（SFU）を使う（第23章 次の段階） */
+  /** 直接つなぐ（全員が全員とつなぐ）会議の人数の上限。これより多い会議は、映像を配る中継（SFU）を使う（第23章 次のフェーズ） */
   meetingPeers: 4,
   /** 遠隔支援は 2 人（支援する人と、支援される人） */
   assistPeers: 2,

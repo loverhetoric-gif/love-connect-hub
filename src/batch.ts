@@ -53,7 +53,7 @@ export type BatchState =
   | { state: "error"; code: string; message: string };
 
 export interface BatchAssembler {
-  /** 受け口を通った封筒を渡す */
+  /** 受信エンドポイントを通ったエンベロープを渡す */
   add(env: Envelope): Promise<BatchState>;
 }
 
@@ -90,13 +90,13 @@ export function createBatchAssembler(opts: { maxParts?: number; maxRows?: number
       const m = PART_RE.exec(env.id);
       if (!m) return err("BAD_ID", "一括の番号の形ではありません");
       if (batchId === undefined) batchId = m[1];
-      else if (batchId !== m[1]) return err("OTHER_BATCH", "別の一括の封筒です");
+      else if (batchId !== m[1]) return err("OTHER_BATCH", "別の一括のエンベロープです");
 
       if (m[2] === "end") {
         const b = env.b as { parts?: unknown; rows?: unknown } | undefined;
-        if (end) return err("DUPLICATE_END", "終わりの封筒が二度届きました");
+        if (end) return err("DUPLICATE_END", "終わりのエンベロープが二度届きました");
         if (!b || !Number.isInteger(b.parts) || !Number.isInteger(b.rows) || typeof env.h !== "string") {
-          return err("BAD_END", "終わりの封筒には parts・rows・h が必要です");
+          return err("BAD_END", "終わりのエンベロープには parts・rows・h が必要です");
         }
         const p = b.parts as number;
         const r = b.rows as number;

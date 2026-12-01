@@ -1,4 +1,4 @@
-// Android の鍵の証明書（規格書 第21章）。本物と同じ形の証明書の鎖を試験の中で作り、正しいものだけが通ることを確かめる
+// Android のキーの証明書（規格書 第21章）。本物と同じ形の証明書チェーンを試験の中で作り、正しいものだけが通ることを確かめる
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -16,7 +16,7 @@ import {
   type PublicJwk,
 } from "../src/index.ts";
 
-// ---- DER を書く小さな道具（試験用） ----
+// ---- DER を書く小さなツール（試験用） ----
 const cat = (...a: Uint8Array[]) => { const out = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { out.set(x, i); i += x.length; } return out; };
 const lenBytes = (n: number) => (n < 128 ? Uint8Array.of(n) : n < 256 ? Uint8Array.of(0x81, n) : n < 65536 ? Uint8Array.of(0x82, n >> 8, n & 0xff) : Uint8Array.of(0x83, n >> 16, (n >> 8) & 0xff, n & 0xff));
 const tlv = (tag: number, ...v: Uint8Array[]) => { const body = cat(...v); return cat(Uint8Array.of(tag), lenBytes(body.length), body); };
@@ -82,26 +82,26 @@ async function chain(o: Kd & { use?: "device" | "approve" } = {}) {
 const base = async (c: Awaited<ReturnType<typeof chain>>, use: "device" | "approve" = "approve") =>
   ({ chain: c.chain, pub: c.key.pub, use, challenge: await attestationChallenge("CO_A", "emp-1"), now: T0, roots: c.roots });
 
-test("Google の根：公開されている 2 つ（RSA 4096・ECDSA P-384）の公開鍵の SHA-256 を持つ", () => {
+test("Google のルート証明書：公開されている 2 つ（RSA 4096・ECDSA P-384）の公開キーの SHA-256 を持つ", () => {
   assert.equal(GOOGLE_ATTESTATION_ROOTS.length, 2);
   for (const r of GOOGLE_ATTESTATION_ROOTS) assert.match(r, /^[0-9a-f]{64}$/);
 });
 
-test("正しい鎖：金庫の部品で作られ、使うたびに強い生体認証を求める承認の鍵は通る", async () => {
+test("正しいチェーン：セキュアハードウェアで作られ、使うたびに強い生体認証を求める承認のキーは通る", async () => {
   const c = await chain();
   assert.deepEqual(await verifyAndroidAttestation(await base(c)), { ok: true, securityLevel: "tee", packages: ["jp.pleats.app"] });
   const sb = await chain({ level: 2 });
   const r = await verifyAndroidAttestation({ ...(await base(sb)), requireStrongBox: true });
   assert.equal(r.ok && r.securityLevel, "strongbox");
-  // 送るための鍵は、生体認証を求めない作り方で通る
+  // 送るためのキーは、生体認証を求めない作り方で通る
   const dv = await chain({ use: "device" });
   assert.equal((await verifyAndroidAttestation(await base(dv, "device"))).ok, true);
 });
 
-test("鎖：Google の根でない・署名を書き換えた・期限切れ・取り消し・形の違いは通さない", async () => {
+test("チェーン：Google のルート証明書でない・署名を書き換えた・期限切れ・取り消し・形の違いは通さない", async () => {
   const c = await chain();
   const code = async (o: Parameters<typeof verifyAndroidAttestation>[0]) => { const r = await verifyAndroidAttestation(o); return r.ok ? "ok" : r.code; };
-  assert.equal(await code({ ...(await base(c)), roots: undefined }), "ATTEST_ROOT", "既定は Google の根だけ");
+  assert.equal(await code({ ...(await base(c)), roots: undefined }), "ATTEST_ROOT", "既定は Google のルート証明書だけ");
   const tampered = c.ders.map((d) => d.slice());
   tampered[0]![60] = tampered[0]![60]! ^ 1;
   assert.equal(await code({ ...(await base(c)), chain: tampered.map(toBase64Url) }), "ATTEST_CHAIN");
@@ -109,23 +109,23 @@ test("鎖：Google の根でない・署名を書き換えた・期限切れ・�
   assert.equal(await code({ ...(await base(c)), revoked: (s) => s === "02" }), "ATTEST_REVOKED");
   assert.equal(await code({ ...(await base(c)), chain: [c.chain[0]!] }), "ATTEST_BAD");
   assert.equal(await code({ ...(await base(c)), chain: ["AAAA", "BBBB"] }), "ATTEST_BAD");
-  // 順番を入れ替えた鎖
+  // 順番を入れ替えたチェーン
   assert.equal(await code({ ...(await base(c)), chain: [c.chain[1]!, c.chain[0]!, c.chain[2]!] }), "ATTEST_CHAIN");
 });
 
-test("鍵の記述：別の鍵・ソフトウェアの鍵・問いかけ違い・生体認証の作り方の違いは通さない", async () => {
+test("キーの記述：別のキー・ソフトウェアのキー・チャレンジ違い・生体認証の作り方の違いは通さない", async () => {
   const code = async (c: Awaited<ReturnType<typeof chain>>, extra: object = {}) => { const r = await verifyAndroidAttestation({ ...(await base(c)), ...extra }); return r.ok ? "ok" : r.code; };
   const c = await chain();
   assert.equal(await code(c, { pub: (await createWebDeviceKey()).pub }), "ATTEST_KEY");
-  assert.equal(await code(await chain({ level: 0 })), "ATTEST_LEVEL", "ソフトウェアの鍵");
+  assert.equal(await code(await chain({ level: 0 })), "ATTEST_LEVEL", "ソフトウェアのキー");
   assert.equal(await code(await chain(), { requireStrongBox: true }), "ATTEST_LEVEL");
   assert.equal(await code(await chain({ challenge: new Uint8Array(32) })), "ATTEST_CHALLENGE");
   assert.equal(await code(await chain({ userAuthType: 3 })), "ATTEST_POLICY", "PIN・パスワードでも代われる作り方");
   assert.equal(await code(await chain({ userAuthType: 1 })), "ATTEST_POLICY", "PIN・パスワードだけ");
   assert.equal(await code(await chain({ authTimeout: 30 })), "ATTEST_POLICY", "30 秒は認証なしで使える作り方");
   assert.equal(await code(await chain({ noAuth: true, userAuthType: undefined })), "ATTEST_POLICY", "認証が要らない作り方");
-  assert.equal(await code(await chain({ origin: 2 })), "ATTEST_POLICY", "外から持ち込んだ鍵");
-  assert.equal(await code(await chain({ algorithm: 1 })), "ATTEST_POLICY", "RSA の鍵");
+  assert.equal(await code(await chain({ origin: 2 })), "ATTEST_POLICY", "外から持ち込んだキー");
+  assert.equal(await code(await chain({ algorithm: 1 })), "ATTEST_POLICY", "RSA のキー");
   assert.equal(await code(await chain({ locked: false })), "ATTEST_BOOT", "起動の検査を外した端末");
   assert.equal(await code(await chain({ boot: 2 })), "ATTEST_BOOT");
   assert.equal(await code(await chain({ locked: false }), { requireVerifiedBoot: false }), "ok");
@@ -143,7 +143,7 @@ test("アプリ：許したパッケージ名と署名の証明書のものだ�
   assert.equal(otherSig.ok ? "ok" : otherSig.code, "ATTEST_APP");
 });
 
-test("登録の入口：鍵の証明を求める設定では、証明の無い・通らない登録を断る", async () => {
+test("登録エンドポイント：キーの証明を求める設定では、証明の無い・通らない登録を断る", async () => {
   const iss = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
   const jwk = { ...((await crypto.subtle.exportKey("jwk", iss.publicKey)) as PublicJwk), kid: "k1" } as PublicJwk;
   const b64 = (o: unknown) => toBase64Url(new TextEncoder().encode(JSON.stringify(o)));
@@ -159,11 +159,11 @@ test("登録の入口：鍵の証明を求める設定では、証明の無い�
     identify: (cl) => ({ co: "CO_A", by: cl.sub }),
     store,
     now: () => T0,
-    // Android の承認の鍵には、鍵の証明を必須にする（アプリ側の決め方の見本）
+    // Android の承認のキーには、キーの証明を必須にする（アプリ側の決め方のサンプル）
     attest: async ({ who, pub, use, att }) => {
       const a = att as { platform?: string; chain?: string[] } | undefined;
       if (use !== "approve") return { ok: true };
-      if (!a || a.platform !== "android" || !Array.isArray(a.chain)) return { ok: false, code: "ATTEST_BAD", message: "鍵の証明がありません" };
+      if (!a || a.platform !== "android" || !Array.isArray(a.chain)) return { ok: false, code: "ATTEST_BAD", message: "キーの証明がありません" };
       return verifyAndroidAttestation({ chain: a.chain, pub, use, challenge: await attestationChallenge(who.co, who.by), now: T0, roots: c.roots });
     },
   });
@@ -172,12 +172,12 @@ test("登録の入口：鍵の証明を求める設定では、証明の無い�
   const req = await pairingRequest(c.key, { co: "CO_A", by: "emp-1", use: "approve", code: code1.code });
   const noAtt = await send(req);
   assert.equal(noAtt.status, 403);
-  assert.deepEqual(await noAtt.json(), { ok: false, code: "PAIR_ATTEST", reason: "ATTEST_BAD", message: "鍵の証明がありません" });
-  assert.equal(codes.size, 1, "証明が通らなければ、合言葉は使わない");
+  assert.deepEqual(await noAtt.json(), { ok: false, code: "PAIR_ATTEST", reason: "ATTEST_BAD", message: "キーの証明がありません" });
+  assert.equal(codes.size, 1, "証明が通らなければ、ペアリングコードは使わない");
   const ok = await send({ ...req, att: { platform: "android", chain: c.chain } });
   assert.equal(ok.status, 200, await ok.clone().text());
   assert.deepEqual(keys, [{ pub: c.key.pub, use: "approve" }]);
-  // 別の端末の鍵の証明書を付け替えても通らない
+  // 別の端末のキーの証明書を付け替えても通らない
   const other = await chain();
   const code2 = await issuePairingCode(T0); codes.set(code2.hash, code2.expiresAt);
   const req2 = await pairingRequest(c.key, { co: "CO_A", by: "emp-1", use: "approve", code: code2.code });

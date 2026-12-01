@@ -1,6 +1,6 @@
-// 受け口（全レーン共通）。規格書 第12章。
+// 受信エンドポイント（全レーン共通）。規格書 第12章。
 // 検査は安い順：長さ → 形 → 締め切り → 時刻 → 署名 → 重複。
-// 重複の記録は署名を確かめた後にだけ残す（偽の番号で、正しい封筒が弾かれないように）。
+// 重複の記録は署名を確かめた後にだけ残す（偽の番号で、正しいエンベロープが弾かれないように）。
 
 import { type CheckOptions, type Envelope, type ErrorCode, checkEnvelope, isExpired } from "./envelope.ts";
 import { HEADER_MAX_BYTES, LANES, type LaneName } from "./lanes.ts";
@@ -24,11 +24,11 @@ export type Received =
 export interface ReceiverOptions {
   /** レーンごとに許す形式。ここに無い形式はすべて拒否する（必須） */
   formats: NonNullable<CheckOptions["formats"]>;
-  /** 土台の時計（ミリ秒） */
+  /** サーバーの時計（ミリ秒） */
   now: () => number;
   /**
-   * 会社ごとの署名用の鍵。無い会社の署名付き封筒は拒否する。
-   * 入れ替えの間は複数を返してよい（どれか 1 つで確かめられれば通す。規格書 第20章）
+   * 会社ごとの署名用のキー。無い会社の署名付きエンベロープは拒否する。
+   * ローテーションの間は複数を返してよい（どれか 1 つで確かめられれば通す。規格書 第20章）
    */
   signingKey: (co: string) => CryptoKey | readonly CryptoKey[] | undefined | Promise<CryptoKey | readonly CryptoKey[] | undefined>;
   /** 重複防止（既定：24 時間・1 万件。台数をまたぐときは Durable Objects などの記憶を渡す） */
@@ -70,7 +70,7 @@ export function createReceiver(opts: ReceiverOptions): Receiver {
         }
       }
 
-      // 2. 形（許可表は必須）
+      // 2. 形（許可リストは必須）
       const r = checkEnvelope(input, { formats: opts.formats });
       if (!r.ok) return r;
       const env = r.env;
@@ -84,7 +84,7 @@ export function createReceiver(opts: ReceiverOptions): Receiver {
       if (env.sig !== undefined) {
         const got = await opts.signingKey(env.co);
         const keys = got === undefined ? [] : Array.isArray(got) ? (got as readonly CryptoKey[]) : [got as CryptoKey];
-        if (keys.length === 0) return no("NO_KEY", "sig", "この会社の署名用の鍵がありません");
+        if (keys.length === 0) return no("NO_KEY", "sig", "この会社の署名用のキーがありません");
         let valid = false;
         for (const key of keys) {
           if (await verifyEnvelope(env, key)) {
@@ -96,7 +96,7 @@ export function createReceiver(opts: ReceiverOptions): Receiver {
       }
 
       // 5. 重複（署名を確かめた後にだけ記録する）
-      if (!(await dedupe.first(env.co, env.id, now))) return no("DUPLICATE", "id", "同じ番号の封筒を受け取り済みです");
+      if (!(await dedupe.first(env.co, env.id, now))) return no("DUPLICATE", "id", "同じ番号のエンベロープを受け取り済みです");
 
       return { ok: true, env };
     },
@@ -105,12 +105,12 @@ export function createReceiver(opts: ReceiverOptions): Receiver {
 
 /**
  * 本文を取り出す。暗号化されていれば開いて JSON に戻す。
- * 入れ替えの間は鍵を複数渡してよい（先頭から順に試す。規格書 第20章）
+ * ローテーションの間はキーを複数渡してよい（先頭から順に試す。規格書 第20章）
  */
 export async function readBody(env: Envelope, sealKey?: CryptoKey | readonly CryptoKey[]): Promise<unknown> {
   if (env.e === undefined) return env.b;
   const keys = sealKey === undefined ? [] : Array.isArray(sealKey) ? (sealKey as readonly CryptoKey[]) : [sealKey as CryptoKey];
-  if (keys.length === 0) throw new Error("暗号化用の鍵がありません");
+  if (keys.length === 0) throw new Error("暗号化用のキーがありません");
   let last: unknown;
   for (const key of keys) {
     try {
@@ -122,7 +122,7 @@ export async function readBody(env: Envelope, sealKey?: CryptoKey | readonly Cry
   throw last instanceof Error ? last : new Error("本文を開けません");
 }
 
-/** レーンごとの許可表を短く書くための補助 */
+/** レーンごとの許可リストを短く書くための補助 */
 export function formatTable(t: Partial<Record<LaneName, readonly string[]>>): NonNullable<CheckOptions["formats"]> {
   const out: Partial<Record<LaneName, ReadonlySet<string>>> = {};
   for (const [lane, list] of Object.entries(t) as [LaneName, readonly string[]][]) {

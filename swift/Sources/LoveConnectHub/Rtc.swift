@@ -67,7 +67,7 @@ public enum HubRtc {
         return m
     }
 
-    /// 端末の公開鍵（base64url の 65 バイト）で、r||s の署名を確かめる
+    /// 端末の公開キー（base64url の 65 バイト）で、r||s の署名を確かめる
     public static func verifySignature(pub: String, sig: String, message: String) -> Bool {
         guard let p = b64uDecode(pub), p.count == 65, let s = b64uDecode(sig), s.count == 64,
               let key = try? P256.Signing.PublicKey(x963Representation: p),
@@ -77,7 +77,7 @@ public enum HubRtc {
 
     // ---- SDP ----
 
-    /// SDP の安全の確かめ：暗号の鍵の指紋が 1 つ以上あり、すべて SHA-256 以上で、同じ鍵を指す。通れば nil
+    /// SDP の安全の確かめ：暗号のキーの指紋が 1 つ以上あり、すべて SHA-256 以上で、同じキーを指す。通れば nil
     public static func sdpProblem(_ sdp: String) -> String? {
         var fps: [String] = []
         for line in sdp.components(separatedBy: "\n") {
@@ -89,7 +89,7 @@ public enum HubRtc {
             if !["sha-256", "sha-384", "sha-512"].contains(hash) { return "弱い指紋（SHA-1 など）は使えません" }
             fps.append(hash + " " + parts[1].uppercased())
         }
-        if fps.isEmpty { return "暗号の鍵の指紋がありません" }
+        if fps.isEmpty { return "暗号のキーの指紋がありません" }
         if Set(fps).count != 1 { return "指紋が食い違っています" }
         return nil
     }
@@ -193,7 +193,7 @@ public enum HubRtc {
 
     public struct Grant: Equatable, Sendable { public let scope: String; public let until: Int }
 
-    /// 支援される本人の承認の鍵で署名した grant を確かめる。通れば範囲と期限、通らなければ nil
+    /// 支援される本人の承認のキーで署名した grant を確かめる。通れば範囲と期限、通らなければ nil
     public static func verifyControlGrant(_ g: [String: JSONValue], approverKeys: [String], supporter: String, sid: String, now: Int) -> Grant? {
         guard case .string("grant")? = g["t"], case .number(1)? = g["v"], case let .string(from)? = g["from"], case let .string(to)? = g["to"],
               case let .number(tsD)? = g["ts"], case let .object(b)? = g["b"], case let .string(sig)? = g["sig"],

@@ -1,4 +1,4 @@
-// 重複防止。同じ会社・同じ番号（id）の封筒は、決めた時間のあいだ一度だけ通す。
+// 重複防止。同じ会社・同じ番号（id）のエンベロープは、決めた時間のあいだ一度だけ通す。
 // 記憶の量に上限を設け、古いものから忘れる（軽さの原則）。
 
 export interface Dedupe {
@@ -61,7 +61,7 @@ const pad = (n: number) => String(Math.max(0, Math.floor(n))).padStart(16, "0");
 
 /**
  * 置き場所を使った重複の確かめ。1 件ずつ処理される置き場所（Durable Objects の 1 つ）の中で呼ぶ。
- * 見出しの鍵 s:<鍵> に最後に見た時刻、並べ替え用の鍵 t:<時刻>:<鍵> を置き、窓を過ぎたものを古い順に少しずつ消す
+ * 見出しのキー s:<キー> に最後に見た時刻、並べ替え用のキー t:<時刻>:<キー> を置き、窓を過ぎたものを古い順に少しずつ消す
  */
 export async function storageFirst(storage: DedupeStorage, key: string, now: number, windowMs: number, sweepLimit = 128): Promise<boolean> {
   if (!(windowMs > 0)) throw new Error("windowMs は正の数です");
@@ -69,7 +69,7 @@ export async function storageFirst(storage: DedupeStorage, key: string, now: num
   if (typeof seen === "number" && now - seen < windowMs) return false;
   await storage.put(`s:${key}`, now);
   await storage.put(`t:${pad(now)}:${key}`, now);
-  // 窓を過ぎたものを消す（その鍵が後で見直されていれば、見出しの鍵は残す）
+  // 窓を過ぎたものを消す（そのキーが後で見直されていれば、見出しのキーは残す）
   const old = await storage.list({ prefix: "t:", end: `t:${pad(now - windowMs)}`, limit: sweepLimit });
   const drop: string[] = [];
   for (const [k, t] of old) {

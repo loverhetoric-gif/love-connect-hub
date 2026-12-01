@@ -1,6 +1,6 @@
-// 通信の口：WebSocket。規格書 第16章。
+// トランスポート：WebSocket。規格書 第16章。
 // 途切れなく流れるレーン（ストリーミング・同期・AI・イベント）に使う。
-// 1 通ごとに受け口と同じ検査を通す。不正な通信が続く相手は切る。
+// 1 通ごとに受信エンドポイントと同じ検査を通す。不正な通信が続く相手は切る。
 // 標準の WebSocket の形（addEventListener・send・close）だけを使う：
 // Cloudflare Workers のサーバー側（accept() 後）とブラウザ側の両方で使える。
 
@@ -23,9 +23,9 @@ export const CLOSE_POLICY = 1008;
 
 export interface SocketSessionOptions {
   receiver: Receiver;
-  /** 受け口を通った封筒の処理 */
+  /** 受信エンドポイントを通ったエンベロープの処理 */
   onEnvelope: (env: Envelope) => void | Promise<void>;
-  /** この口で受け付けるレーン（既定：ストリーミング・同期・AI・イベント） */
+  /** このトランスポートで受け付けるレーン（既定：ストリーミング・同期・AI・イベント） */
   lanes?: readonly LaneName[];
   /** 続けて拒否したら切る回数（既定 10） */
   maxStrikes?: number;
@@ -34,7 +34,7 @@ export interface SocketSessionOptions {
 }
 
 export interface SocketSession {
-  /** 封筒を送る（送る前に自分で検査済みのものを渡す） */
+  /** エンベロープを送る（送る前に自分で検査済みのものを渡す） */
   send(env: Envelope): void;
   readonly closed: boolean;
 }
