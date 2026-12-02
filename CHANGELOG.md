@@ -2,6 +2,21 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.4.0（2026-12-02）
+
+- 対象のレーン：全レーン
+- **アプリ向けのトークン（OAuth 2.0＋PKCE）を、共通の部品にした**（規格書 第9章・第18章）。**新しいアプリがログイン・アプリ向けのトークンを持つときは、必ずこの部品を使う。独自に作らない**を、規格書の冒頭と第18章に書いた。
+  - 出す側 `createAppTokenServer`（`oauth.ts`）：認可・トークン・失効・公開キー・メタデータの 5 つ。PKCE は S256 だけ・戻り先は完全一致・コードは一度きり（試した時点で使い終わり。再利用は接続を失効）・リフレッシュは入れ替え＋再利用で接続ごと失効・応答は no-store・応答に `iss`（RFC 9207）・同じ項目の重複は断る。ログインの方法は `hooks`、保存先は `AppTokenStore` で差し替える（特定のアプリには依存しない）
+  - ES256 の署名・公開キーの一覧・前のキーの入れ替え（`oauth-jwt.ts`）。アクセストークンは RFC 9068 の形（`typ: at+jwt`・`client_id`・`jti`・接続の ID `gid`）
+  - 台帳の形 `AppTokenStore` と、決まりの見本 `createMemoryAppTokenStore`（`oauth-store.ts`）
+  - アプリ側のクライアント `createAppTokenClient`（`oauth-client.ts`）：PKCE・`state`・`iss` の確かめ・リフレッシュは同時に 1 本だけ・新しい値を先に保存・`invalid_grant` ならログインからやり直し
+  - 出したトークンを第18章の `createTokenVerifier` が受け取ることを、試験で常に確かめる
+- 規格書 第18章を実装に合わせて書き直した（アプリの登録の形・認可の要求・トークンの要求・クレーム・数の範囲・メタデータなど、これまで書いていなかった決まりを足した）。
+  - Swift 実装 `HubOAuthClient`（actor。Keychain 版の置き場所・`ASWebAuthenticationSession` 版のブラウザ）と、Kotlin 実装 `OAuthClient`（Android Keystore 版の置き場所・ブラウザは差し込み）を追加。TypeScript と同じ動き
+  - 署名の互換：アカウントセンターが自前で持っていた封筒の署名と、HUB. の `signEnvelope`・`verifyEnvelope` が、同じ入力から同じ署名を作ることを、固定の値で確かめた（`test/envelope-compat.test.ts`）
+- 相互の確認：Swift・Kotlin のクライアントが、本物の出す側（`createAppTokenServer`）とつながることを確かめた（ログイン・期限の取り直し・再利用の検知・`signOut`。`swift/Interop/oauth-server.ts`）
+- テスト：TypeScript 187 件（今回 39 件を追加）、Swift 40 件（うち 3 件は相互の確認で、出す側があるときだけ）、Kotlin 27 件（今回 12 件を追加。うち 2 件は相互の確認）。
+
 ## 2.3.0（2026-12-02）
 
 - 対象のレーン：レコード（`record`）

@@ -44,6 +44,15 @@ node --experimental-strip-types swift/Interop/server.ts   # 表示された url�
 cd kotlin && LCH_INTEROP_URL=… LCH_INTEROP_TOKEN=… LCH_INTEROP_CODE=… ./gradlew :lch:testDebugUnitTest
 ```
 
+アプリ向けのトークン（`OAuthClient`。規格書 第18章）と、本物の出す側（TypeScript の `createAppTokenServer`）との相互の確認：
+
+```sh
+node --experimental-strip-types swift/Interop/oauth-server.ts   # 表示された url を使う
+cd kotlin && LCH_OAUTH_INTEROP_URL=… ./gradlew :lch:testDebugUnitTest
+```
+
+ログイン・期限の取り直し・古いリフレッシュの再利用（`ReauthRequired`）・`signOut` での出す側の失効まで確かめる。出す側の `issuer` は https だけなので、手元の確認用サーバーは戻り先の `iss` だけを `http://localhost` に書き換える（`OAuthClient` も localhost だけ http を許す）。ログインのトークンは必ずこの部品で取る（独自の取り方を作らない）。
+
 端末の上の試験（キーの作成・署名・キーの証明書チェーン）は、端末か模擬端末をつないで `./gradlew :lch:connectedDebugAndroidTest`。
 
 Java は Android Studio に入っているもの（`/Applications/Android Studio.app/Contents/jbr/Contents/Home`）を `JAVA_HOME` に指定する。
