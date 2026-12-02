@@ -46,3 +46,12 @@ cd swift && swift test
 node --experimental-strip-types swift/Interop/server.ts   # 表示された url と token を使う
 cd swift && LCH_INTEROP_URL=… LCH_INTEROP_TOKEN=… LCH_INTEROP_CODE=… swift test
 ```
+
+アプリ向けのトークン（`HubOAuthClient`。規格書 第18章）と、本物の出す側（TypeScript の `createAppTokenServer`）との相互の確認：
+
+```sh
+node --experimental-strip-types swift/Interop/oauth-server.ts   # 表示された url を使う
+cd swift && LCH_OAUTH_INTEROP_URL=… swift test
+```
+
+- ログインのトークンは、必ずこの部品で取る（独自の取り方を作らない）。認可の画面は `HubWebAuthenticationBrowser`（ASWebAuthenticationSession）、置き場所は `HubKeychainTokenStorage`。

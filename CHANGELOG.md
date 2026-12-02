@@ -12,7 +12,10 @@
   - アプリ側のクライアント `createAppTokenClient`（`oauth-client.ts`）：PKCE・`state`・`iss` の確かめ・リフレッシュは同時に 1 本だけ・新しい値を先に保存・`invalid_grant` ならログインからやり直し
   - 出したトークンを第18章の `createTokenVerifier` が受け取ることを、試験で常に確かめる
 - 規格書 第18章を実装に合わせて書き直した（アプリの登録の形・認可の要求・トークンの要求・クレーム・数の範囲・メタデータなど、これまで書いていなかった決まりを足した）。
-- テスト：TypeScript 前の件数に 37 件（出す側 23・クライアント 8・台帳 6）を追加。Swift・Kotlin のクライアントは次の項目で追加。
+  - Swift 実装 `HubOAuthClient`（actor。Keychain 版の置き場所・`ASWebAuthenticationSession` 版のブラウザ）と、Kotlin 実装 `OAuthClient`（Android Keystore 版の置き場所・ブラウザは差し込み）を追加。TypeScript と同じ動き
+  - 署名の互換：アカウントセンターが自前で持っていた封筒の署名と、HUB. の `signEnvelope`・`verifyEnvelope` が、同じ入力から同じ署名を作ることを、固定の値で確かめた（`test/envelope-compat.test.ts`）
+- 相互の確認：Swift・Kotlin のクライアントが、本物の出す側（`createAppTokenServer`）とつながることを確かめた（ログイン・期限の取り直し・再利用の検知・`signOut`。`swift/Interop/oauth-server.ts`）
+- テスト：TypeScript 187 件（今回 39 件を追加）、Swift 40 件（うち 3 件は相互の確認で、出す側があるときだけ）、Kotlin 27 件（今回 12 件を追加。うち 2 件は相互の確認）。
 
 ## 2.3.0（2026-12-02）
 
