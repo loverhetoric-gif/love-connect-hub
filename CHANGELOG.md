@@ -2,6 +2,13 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.5.2（2026-12-03）
+
+- 対象のレーン：（api）（record）
+- 規格書 第19章（文書だけの変更。コードは変えない）：全アプリ移植に合わせて、HeavyWorker だけに書いていた MCP 接続の許可・本人確認の形式を、全アプリ共通として書き直した（利用者の決定 2026-12-03）。
+  - 「外とのつなぎ方」の MCP のアドレスを、登録済みの 11 アプリ（`worldruler`・`heavyworker`・`lifelive`・`devdiver`・`upbeater`・`worldorder`・`rhetoricstudio`・`hisohiso`・`materialmint`・`summitplace`・`warphole`）の一覧と、一覧に無い道は渡さない決まりにした。
+  - MCP 接続の許可・本人確認の共通の決まりを足した：`approval.request`（`permission` だけ）・`approval.state`・`person.find` の 3 つの形式、`return_to` の戻り先は一覧のアドレスだけ、呼び手の追加は宣言とキーの準備が済んだ時だけ。形式・本文・返事は変えない。
+
 ## 2.5.1（2026-12-03）
 
 - 対象のレーン：（api）（record）
