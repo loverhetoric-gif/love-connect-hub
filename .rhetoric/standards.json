@@ -1,0 +1,5 @@
+{
+  "rhetoricism": { "version": "1.5.6", "note": "ライブラリのため画面・起動演出・端末の最適化・パスワードは対象外。未適合：docs/規格.md に造語（控え・受け口・合言葉）が残る（P34）。起動演出は別作業" },
+  "commons": { "version": "0.3.9", "login": "none", "note": "ライブラリでログイン画面を持たない。アプリ向けのトークンの部品（第18章）は提供するが、ログインそのものは各アプリとアカウントセンターが行う" },
+  "lch": { "version": "2.5.4", "note": "自分自身が規格の本体。実装しているレーン：key・stream・sync・api・ai・record・event・media の全 8（lanes.json）。ほかに Swift・Kotlin の Rtc（stream・media）" }
+}
