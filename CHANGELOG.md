@@ -16,6 +16,7 @@
   - 署名の互換：アカウントセンターが自前で持っていた封筒の署名と、HUB. の `signEnvelope`・`verifyEnvelope` が、同じ入力から同じ署名を作ることを、固定の値で確かめた（`test/envelope-compat.test.ts`）
 - 相互の確認：Swift・Kotlin のクライアントが、本物の出す側（`createAppTokenServer`）とつながることを確かめた（ログイン・期限の取り直し・再利用の検知・`signOut`。`swift/Interop/oauth-server.ts`）
 - account ハブの形式 6 つ（第19章）の許可表への登録を、利用者が承認した（2026-12-02）。実施は account ハブの再公開と同時（別の承認）。
+- 規格書 第19章（文書だけの変更。コードは変えない）：account ハブの呼び手を、RhetoricISM の許可表（`account-center/hub/account-hub.ts` の `CALLERS`）に合わせた。`record.account.person.find` に `worldrulers` を足し、`device.register`・`check`・`remove`・`list` を `worldrulers`（COMMONS. の中継）とアカウントセンターの画面の裏側に直し、`device.list` の返事の形を書いた。許可表に無い送り手は署名が合っても `forbidden`、`app.touch` はアプリごとの登録まで誰も呼べないことも書いた。
 - テスト：TypeScript 187 件（今回 39 件を追加）、Swift 40 件（うち 3 件は相互の確認で、出す側があるときだけ）、Kotlin 27 件（今回 12 件を追加。うち 2 件は相互の確認）。
 
 ## 2.3.0（2026-12-02）
