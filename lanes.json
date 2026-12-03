@@ -1,5 +1,5 @@
 {
-  "package": "2.5.2",
+  "package": "2.5.3",
   "spec": 2,
   "lanes": [
     {
@@ -288,9 +288,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.2.2",
+      "version": "2.2.3",
       "updated": "2026-12-03",
       "history": [
+        {
+          "version": "2.2.3",
+          "package": "2.5.3",
+          "date": "2026-12-03",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：MCP 接続の許可・本人確認の 3 つの形式（api.worldrulers.approval.request・api.worldrulers.approval.state・record.account.person.find）の呼び手に、devdiver（approval.request は既存）・upbeater・warphole・mate"
+        },
         {
           "version": "2.2.2",
           "package": "2.5.2",
@@ -472,9 +479,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.3.2",
+      "version": "2.3.3",
       "updated": "2026-12-03",
       "history": [
+        {
+          "version": "2.3.3",
+          "package": "2.5.3",
+          "date": "2026-12-03",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：MCP 接続の許可・本人確認の 3 つの形式（api.worldrulers.approval.request・api.worldrulers.approval.state・record.account.person.find）の呼び手に、devdiver（approval.request は既存）・upbeater・warphole・mate"
+        },
         {
           "version": "2.3.2",
           "package": "2.5.2",
