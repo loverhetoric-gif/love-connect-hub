@@ -1,0 +1,19 @@
+# 確認：型検査・テスト・レーンのバージョン（lanes.json と変更履歴の一致）
+name: check
+on:
+  push: {}
+  manual: {}
+jobs:
+  check:
+    name: 型検査とテスト
+    runs-on: macos
+    timeout: 10
+    steps:
+      - uses: checkout
+      - uses: setup-node
+        with:
+          node-version: 22
+      - name: 開発用の部品を入れる
+        run: npm ci
+      - name: 型検査・テスト・lanes.json の照合
+        run: npm run check
