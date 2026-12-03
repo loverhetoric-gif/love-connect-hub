@@ -2,6 +2,11 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.5.3（2026-12-03）
+
+- 対象のレーン：（api）（record）
+- 規格書 第19章（文書だけの変更。コードは変えない）：MCP 接続の許可・本人確認の 3 つの形式（`api.worldrulers.approval.request`・`api.worldrulers.approval.state`・`record.account.person.find`）の呼び手に、`devdiver`（`approval.request` は既存）・`upbeater`・`warphole`・`materialmint` を足した。どれも、main に入ったハブのコードが 3 つの形式を宣言し、署名のキーが置かれている。中継の許可表（WORLD ruler. 設計書 5.62）とアカウントセンターの `CALLERS` も同じ並びで直す。
+
 ## 2.5.2（2026-12-03）
 
 - 対象のレーン：（api）（record）
