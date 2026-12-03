@@ -1,13 +1,20 @@
 {
-  "package": "2.4.0",
+  "package": "2.5.0",
   "spec": 2,
   "lanes": [
     {
       "name": "key",
       "label": "キー",
-      "version": "2.1.0",
-      "updated": "2026-12-02",
+      "version": "2.2.0",
+      "updated": "2026-12-03",
       "history": [
+        {
+          "version": "2.2.0",
+          "package": "2.5.0",
+          "date": "2026-12-03",
+          "common": true,
+          "summary": "受信エンドポイントに「署名を必須にする」設定 requireSignature を足した（規格書 第12章・第19章）。true のとき、機密の区分にかかわらず署名の無いエンベロープを、キーを探す前に SIGNATURE_REQUIRED で断る。既定は false（これまでどおり、署名が必須なのは機密以上だけ）。"
+        },
         {
           "version": "2.1.0",
           "package": "2.4.0",
@@ -97,9 +104,16 @@
     {
       "name": "stream",
       "label": "ストリーミング",
-      "version": "2.3.0",
-      "updated": "2026-12-02",
+      "version": "2.4.0",
+      "updated": "2026-12-03",
       "history": [
+        {
+          "version": "2.4.0",
+          "package": "2.5.0",
+          "date": "2026-12-03",
+          "common": true,
+          "summary": "受信エンドポイントに「署名を必須にする」設定 requireSignature を足した（規格書 第12章・第19章）。true のとき、機密の区分にかかわらず署名の無いエンベロープを、キーを探す前に SIGNATURE_REQUIRED で断る。既定は false（これまでどおり、署名が必須なのは機密以上だけ）。"
+        },
         {
           "version": "2.3.0",
           "package": "2.4.0",
@@ -189,9 +203,16 @@
     {
       "name": "sync",
       "label": "同期",
-      "version": "2.1.0",
-      "updated": "2026-12-02",
+      "version": "2.2.0",
+      "updated": "2026-12-03",
       "history": [
+        {
+          "version": "2.2.0",
+          "package": "2.5.0",
+          "date": "2026-12-03",
+          "common": true,
+          "summary": "受信エンドポイントに「署名を必須にする」設定 requireSignature を足した（規格書 第12章・第19章）。true のとき、機密の区分にかかわらず署名の無いエンベロープを、キーを探す前に SIGNATURE_REQUIRED で断る。既定は false（これまでどおり、署名が必須なのは機密以上だけ）。"
+        },
         {
           "version": "2.1.0",
           "package": "2.4.0",
@@ -267,9 +288,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.1.0",
-      "updated": "2026-12-02",
+      "version": "2.2.0",
+      "updated": "2026-12-03",
       "history": [
+        {
+          "version": "2.2.0",
+          "package": "2.5.0",
+          "date": "2026-12-03",
+          "common": true,
+          "summary": "受信エンドポイントに「署名を必須にする」設定 requireSignature を足した（規格書 第12章・第19章）。true のとき、機密の区分にかかわらず署名の無いエンベロープを、キーを探す前に SIGNATURE_REQUIRED で断る。既定は false（これまでどおり、署名が必須なのは機密以上だけ）。"
+        },
         {
           "version": "2.1.0",
           "package": "2.4.0",
@@ -345,9 +373,16 @@
     {
       "name": "ai",
       "label": "AI",
-      "version": "2.1.0",
-      "updated": "2026-12-02",
+      "version": "2.2.0",
+      "updated": "2026-12-03",
       "history": [
+        {
+          "version": "2.2.0",
+          "package": "2.5.0",
+          "date": "2026-12-03",
+          "common": true,
+          "summary": "受信エンドポイントに「署名を必須にする」設定 requireSignature を足した（規格書 第12章・第19章）。true のとき、機密の区分にかかわらず署名の無いエンベロープを、キーを探す前に SIGNATURE_REQUIRED で断る。既定は false（これまでどおり、署名が必須なのは機密以上だけ）。"
+        },
         {
           "version": "2.1.0",
           "package": "2.4.0",
@@ -423,9 +458,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.2.0",
-      "updated": "2026-12-02",
+      "version": "2.3.0",
+      "updated": "2026-12-03",
       "history": [
+        {
+          "version": "2.3.0",
+          "package": "2.5.0",
+          "date": "2026-12-03",
+          "common": true,
+          "summary": "受信エンドポイントに「署名を必須にする」設定 requireSignature を足した（規格書 第12章・第19章）。true のとき、機密の区分にかかわらず署名の無いエンベロープを、キーを探す前に SIGNATURE_REQUIRED で断る。既定は false（これまでどおり、署名が必須なのは機密以上だけ）。"
+        },
         {
           "version": "2.2.0",
           "package": "2.4.0",
@@ -501,9 +543,16 @@
     {
       "name": "event",
       "label": "イベント",
-      "version": "2.1.0",
-      "updated": "2026-12-02",
+      "version": "2.2.0",
+      "updated": "2026-12-03",
       "history": [
+        {
+          "version": "2.2.0",
+          "package": "2.5.0",
+          "date": "2026-12-03",
+          "common": true,
+          "summary": "受信エンドポイントに「署名を必須にする」設定 requireSignature を足した（規格書 第12章・第19章）。true のとき、機密の区分にかかわらず署名の無いエンベロープを、キーを探す前に SIGNATURE_REQUIRED で断る。既定は false（これまでどおり、署名が必須なのは機密以上だけ）。"
+        },
         {
           "version": "2.1.0",
           "package": "2.4.0",
@@ -572,9 +621,16 @@
     {
       "name": "media",
       "label": "メディア",
-      "version": "2.3.0",
-      "updated": "2026-12-02",
+      "version": "2.4.0",
+      "updated": "2026-12-03",
       "history": [
+        {
+          "version": "2.4.0",
+          "package": "2.5.0",
+          "date": "2026-12-03",
+          "common": true,
+          "summary": "受信エンドポイントに「署名を必須にする」設定 requireSignature を足した（規格書 第12章・第19章）。true のとき、機密の区分にかかわらず署名の無いエンベロープを、キーを探す前に SIGNATURE_REQUIRED で断る。既定は false（これまでどおり、署名が必須なのは機密以上だけ）。"
+        },
         {
           "version": "2.3.0",
           "package": "2.4.0",
