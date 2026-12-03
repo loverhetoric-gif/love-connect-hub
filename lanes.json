@@ -1,5 +1,5 @@
 {
-  "package": "2.5.3",
+  "package": "2.5.4",
   "spec": 2,
   "lanes": [
     {
@@ -585,9 +585,16 @@
     {
       "name": "event",
       "label": "イベント",
-      "version": "2.2.0",
-      "updated": "2026-12-03",
+      "version": "2.2.1",
+      "updated": "2026-12-04",
       "history": [
+        {
+          "version": "2.2.1",
+          "package": "2.5.4",
+          "date": "2026-12-04",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：アプリ同士のつなぎの実例に event.rhetoricstudio.app.changed（出す側 rhetoricstudio、受ける側 lifelive）を足した。Rhetoric Studio の台帳のアプリの全一覧を運び、LIFElive がアプリ名の写しを自動で合わせる（LIFElive が独自に台帳を読みに行く道は作らない）。"
+        },
         {
           "version": "2.2.0",
           "package": "2.5.0",
