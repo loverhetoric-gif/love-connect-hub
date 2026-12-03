@@ -2,6 +2,11 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.5.4（2026-12-04）
+
+- 対象のレーン：（event）
+- 規格書 第19章（文書だけの変更。コードは変えない）：アプリ同士のつなぎの実例に `event.rhetoricstudio.app.changed`（出す側 `rhetoricstudio`、受ける側 `lifelive`）を足した。Rhetoric Studio の台帳のアプリの全一覧を運び、LIFElive がアプリ名の写しを自動で合わせる（LIFElive が独自に台帳を読みに行く道は作らない）。
+
 ## 2.5.3（2026-12-03）
 
 - 対象のレーン：（api）（record）
