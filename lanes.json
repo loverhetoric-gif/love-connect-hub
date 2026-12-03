@@ -1,5 +1,5 @@
 {
-  "package": "2.5.0",
+  "package": "2.5.1",
   "spec": 2,
   "lanes": [
     {
@@ -288,9 +288,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.2.0",
+      "version": "2.2.1",
       "updated": "2026-12-03",
       "history": [
+        {
+          "version": "2.2.1",
+          "package": "2.5.1",
+          "date": "2026-12-03",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：全アプリ移植の第 1 弾（HeavyWorker）に合わせて、利用者の決定（2026-12-03）を書いた。"
+        },
         {
           "version": "2.2.0",
           "package": "2.5.0",
@@ -458,9 +465,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.3.0",
+      "version": "2.3.1",
       "updated": "2026-12-03",
       "history": [
+        {
+          "version": "2.3.1",
+          "package": "2.5.1",
+          "date": "2026-12-03",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：全アプリ移植の第 1 弾（HeavyWorker）に合わせて、利用者の決定（2026-12-03）を書いた。"
+        },
         {
           "version": "2.3.0",
           "package": "2.5.0",
