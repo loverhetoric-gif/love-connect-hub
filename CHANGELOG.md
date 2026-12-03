@@ -10,6 +10,8 @@
   - 新しい形式 `api.worldrulers.approval.state`（出すのは `worldrulers`）を足した。本文 `{id}`（依頼の返事の承認の id）、返事 `b = {state}`（`pending`／`approved`／`denied`／`gone`）。依頼したハブと同じハブだけが問え、違えば `gone`。
   - `record.account.person.find` の呼び手に `heavyworker` を足した（MCP の接続の認可で、Google の確認が通った直後に登録済みの本人かを問う。人は作らない）。
   - HeavyWorker が呼ぶ形式は上の 3 つ。2 番目の要素がほかのハブなので、この章の決まりどおり出すハブの行の呼び手に書き、HeavyWorker の `emits` には入れない（呼ぶ形式として分けて書く）と書いた。
+  - 「外とのつなぎ方」に MCP のアドレスを書いた：ホスト 1 つ `https://mcp.loverhetoric.com` の下に、パスでアプリを分ける（第 1 弾は `/heavyworker` と `/worldruler`）。
+- Upbeater の検査 `.upbeater/check.yml` を足した（`npm ci` と `npm run check`）。マージの前に、PR の先頭のコミットで検査が通ることを確かめるため。
 - 第19章の正本の決まりで前の版から入っていた `record.account.ledger.export`（#37）も、この版に含む。
 
 ## 2.5.0（2026-12-03）
