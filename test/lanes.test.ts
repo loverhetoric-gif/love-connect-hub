@@ -165,6 +165,25 @@ test("受信エンドポイント：機密以上で署名が無いものは、�
   assert.equal(asked, 0);
 });
 
+test("受信エンドポイント：requireSignature のときは、区分 1 でも署名の無いものをキーを探す前に拒否", async () => {
+  let asked = 0;
+  const env = { v: 1, l: "api", f: "api.freee.deals", id: "msg_0002", co: "nsc", by: "account", at: 1_000, c: 1, b: 1 };
+  const strict = createReceiver({ formats, now: () => 2_000, requireSignature: true, signingKey: () => { asked++; return undefined; } });
+  const r = await strict.receive(env);
+  assert.equal(r.ok ? "OK" : r.code, "SIGNATURE_REQUIRED");
+  assert.equal(asked, 0);
+  // 既定（false）では、区分 1 の署名の無いものはこれまでどおり通る
+  const loose = createReceiver({ formats, now: () => 2_000, signingKey: () => undefined });
+  assert.ok((await loose.receive(env)).ok);
+});
+
+test("受信エンドポイント：requireSignature でも、署名が合うものは通る", async () => {
+  const { sender, signingKey, nowRef } = await setup();
+  const e = await sender.make("event", "event.app.done", { b: 3 });
+  const strict = createReceiver({ formats, now: () => nowRef.t, requireSignature: true, signingKey: (co) => (co === "nsc" ? signingKey : undefined) });
+  assert.ok((await strict.receive(e)).ok);
+});
+
 test("受信エンドポイント：key レーンは置き場所だけを通す", async () => {
   const { sender, receiver } = await setup();
   const e = await sender.make("key", "key.github.token", { ref: "linings:GITHUB_WRITE" });

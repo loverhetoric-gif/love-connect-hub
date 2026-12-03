@@ -35,6 +35,11 @@ export interface ReceiverOptions {
   dedupe?: AnyDedupe;
   /** 未来の時刻を許す幅（ミリ秒、既定 60 秒）。時計のずれの分 */
   skewMs?: number;
+  /**
+   * 区分にかかわらず署名を必須にする（既定 false：機密以上だけ必須）。
+   * 台帳を扱うハブ（account など）は true にする（規格書 第12章・第19章）
+   */
+  requireSignature?: boolean;
 }
 
 /** 受け取ってよい全体の長さの上限（見出し＋最大の本文＋暗号化と JSON の余白） */
@@ -80,7 +85,11 @@ export function createReceiver(opts: ReceiverOptions): Receiver {
       if (env.at > now + skew) return no("FUTURE_TIME", "at", "時刻が未来になっています");
       if (isExpired(env, now)) return no("EXPIRED", "dl", "締め切りを過ぎています");
 
-      // 4. 署名（付いていれば必ず確かめる。機密以上は必須なので検査済み）
+      // 4. 署名（付いていれば必ず確かめる。機密以上は必須なので検査済み。
+      //    requireSignature のときは区分にかかわらず、キーを探す前に断る）
+      if (env.sig === undefined && opts.requireSignature === true) {
+        return no("SIGNATURE_REQUIRED", "sig", "このエンドポイントは署名が必須です");
+      }
       if (env.sig !== undefined) {
         const got = await opts.signingKey(env.co);
         const keys = got === undefined ? [] : Array.isArray(got) ? (got as readonly CryptoKey[]) : [got as CryptoKey];
