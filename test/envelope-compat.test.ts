@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { type Envelope, fromBase64Url, importSigningKey, signEnvelope, verifyEnvelope } from "../src/index.ts";
 
-// ── 元の実装（アカウントセンターの crypto.ts と同じ書き方。値を変えないための控え）──
+// ── 元の実装（アカウントセンターの crypto.ts と同じ書き方。値を変えないことを確かめるための比較用）──
 const enc = new TextEncoder();
 function refCanonical(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -35,7 +35,7 @@ test("署名の互換：HUB. の signEnvelope は、アカウントセンター�
   const signed = await signEnvelope(ENV as unknown as Envelope, key);
   const expected = await refSign(KEY, ENV);
   assert.equal(signed.sig, expected);
-  // 固定の期待値（どちらの実装も変えていないことの見張り）
+  // 固定の期待値（どちらの実装も変えていないことの確認）
   assert.equal(expected, "nInCyVpNtu5b3TeweBtJ2fQW451hKLk3LqiACKkpazI");
 });
 
