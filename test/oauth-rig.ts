@@ -1,4 +1,4 @@
-// 試験の共通の道具（出す側・台帳・時計）。test/oauth*.test.ts が使う。
+// 試験の共通のツール（出す側・台帳・時計）。test/oauth*.test.ts が使う。
 import assert from "node:assert/strict";
 import {
   type AppClient,

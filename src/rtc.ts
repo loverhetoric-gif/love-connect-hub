@@ -2,7 +2,7 @@
 // WARPHOLE.（iPhone から Mac を操作するアプリ）で実際に動いている作りを、共通の決まりにしたもの。
 //  - 映像と音声は端末どうしで直接送る（WebRTC）。直接つながらないときだけ中継（TURN）を通す。サーバー・部屋は映像を通さない
 //  - つなぐための連絡は、第21章の端末のキーで署名する。連絡の中の SDP（暗号のキーの指紋を含む）も署名に入るので、部屋や中継が割り込めない
-//  - 回線が変わっても、つながったまま通り道を張り替える
+//  - 回線が変わっても、つながったまま通信経路を張り替える
 //  - 映像は HEVC → H.264 High の順に優先し、回線と用途に合わせて送る量を抑える
 //  - 操作は 2 本の道：確実に届ける ctl と、欠けたら捨てる mv
 //  - 遠隔支援の操作は、支援される本人が承認のキー（生体認証）で許したときだけ
@@ -255,9 +255,9 @@ export function rtcBudget(p: { source: RtcSource; network: RtcNetwork; displayFp
   return { maxBitrate: 2_500_000, maxFps: Math.min(fps, 30), maxLongEdge: 1280, audioBitrate: 32_000, contentHint: "motion", degradation: "maintain-framerate" };
 }
 
-// ---- 操作の通り道（データチャネル） ----
+// ---- 操作のデータチャネル ----
 
-/** 2 本の通り道。ctl は確実に順番どおり、mv は順番を守らず送り直さない（欠けたら捨てる） */
+/** 2 本のデータチャネル。ctl は確実に順番どおり、mv は順番を守らず送り直さない（欠けたら捨てる） */
 export const RTC_CHANNELS = Object.freeze({
   ctl: Object.freeze({ ordered: true }),
   mv: Object.freeze({ ordered: false, maxRetransmits: 0 }),
