@@ -1,5 +1,5 @@
 {
-  "package": "2.5.4",
+  "package": "2.5.5",
   "spec": 2,
   "lanes": [
     {
@@ -479,9 +479,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.3.3",
-      "updated": "2026-12-03",
+      "version": "2.3.4",
+      "updated": "2026-12-04",
       "history": [
+        {
+          "version": "2.3.4",
+          "package": "2.5.5",
+          "date": "2026-12-04",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：アカウントセンターで、1 つの LOVE rhetoric ID に 2 つ目の Google を足す・外すための形式を 4 つ足した（利用者の指示 2026-12-04。RhetoricISM COMMONS.md §14 項 5・7・8）。出すのは account、呼べるのはアカウントセンターの画面の裏側（by ＝ account）だけ。"
+        },
         {
           "version": "2.3.3",
           "package": "2.5.3",

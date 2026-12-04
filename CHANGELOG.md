@@ -2,6 +2,13 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.5.5（2026-12-04）
+
+- 対象のレーン：（record）
+- 規格書 第19章（文書だけの変更。コードは変えない）：アカウントセンターで、1 つの LOVE rhetoric ID に 2 つ目の Google を足す・外すための形式を 4 つ足した（利用者の指示 2026-12-04。RhetoricISM COMMONS.md §14 項 5・7・8）。出すのは `account`、呼べるのはアカウントセンターの画面の裏側（`by` ＝ `account`）だけ。
+  - `record.account.google.list`（一覧。Google の SHA-256 は返さない）・`record.account.google.add.begin`／`add.complete`（ログインした状態で始め、2 つ目の Google の確認の後に終える。2 つまで・別の ID に重ねない・5 分で期限切れ）・`record.account.google.remove`（残す側の Google の確認の後。最後の 1 つは外せない）。
+  - account の行の数の説明を 19 行に直した（前の版の `ledger.export` を数えていなかった）。
+
 ## 2.5.4（2026-12-04）
 
 - 対象のレーン：（event）

@@ -1,6 +1,6 @@
 {
   "name": "love-connect-hub",
-  "version": "2.5.4",
+  "version": "2.5.5",
   "description": "LOVE rhetoric 共通の HUB 規格（8 レーン）と、そのコアライブラリ",
   "type": "module",
   "private": true,
