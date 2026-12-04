@@ -2,6 +2,11 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.5.6（2026-12-04）
+
+- 対象のレーン：（api）（record）
+- 規格書 第19章（文書だけの変更。コードは変えない）：MCP 接続の許可・本人確認の 3 つの形式（`api.worldrulers.approval.request`・`api.worldrulers.approval.state`・`record.account.person.find`）の呼び手に、`summitplace` を足した。main に入ったハブのコード（SummitPlace. `server/src/commons/hub.ts`）が 3 つの形式を宣言し、署名のキー `HUB_KEY_LOVERHETORIC` を公開のたびに渡している。中継の許可表（WORLD ruler. 設計書 5.62）とアカウントセンターの `CALLERS`（設計書 §16-3）も同じ並びで直す。
+
 ## 2.5.5（2026-12-04）
 
 - 対象のレーン：（record）
