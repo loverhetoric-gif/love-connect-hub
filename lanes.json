@@ -1,5 +1,5 @@
 {
-  "package": "2.5.5",
+  "package": "2.5.6",
   "spec": 2,
   "lanes": [
     {
@@ -288,9 +288,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.2.3",
-      "updated": "2026-12-03",
+      "version": "2.2.4",
+      "updated": "2026-12-04",
       "history": [
+        {
+          "version": "2.2.4",
+          "package": "2.5.6",
+          "date": "2026-12-04",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：MCP 接続の許可・本人確認の 3 つの形式（api.worldrulers.approval.request・api.worldrulers.approval.state・record.account.person.find）の呼び手に、summitplace を足した。main に入ったハブのコード（SummitPlace. server/"
+        },
         {
           "version": "2.2.3",
           "package": "2.5.3",
@@ -479,9 +486,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.3.4",
+      "version": "2.3.5",
       "updated": "2026-12-04",
       "history": [
+        {
+          "version": "2.3.5",
+          "package": "2.5.6",
+          "date": "2026-12-04",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：MCP 接続の許可・本人確認の 3 つの形式（api.worldrulers.approval.request・api.worldrulers.approval.state・record.account.person.find）の呼び手に、summitplace を足した。main に入ったハブのコード（SummitPlace. server/"
+        },
         {
           "version": "2.3.4",
           "package": "2.5.5",
