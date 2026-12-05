@@ -1,5 +1,5 @@
 {
-  "package": "2.5.8",
+  "package": "2.5.9",
   "spec": 2,
   "lanes": [
     {
@@ -288,9 +288,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.2.6",
-      "updated": "2026-12-05",
+      "version": "2.2.7",
+      "updated": "2026-12-06",
       "history": [
+        {
+          "version": "2.2.7",
+          "package": "2.5.9",
+          "date": "2026-12-06",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：「使用量と知識の読み取り（commons_begin の答えに同梱する）」を足した。中継の commons_begin が「HUB 規格に読み取りの形が無いため未同梱」と返していた物を、LIFElive から読めるようにする。既存の形式・項目は変えない。"
+        },
         {
           "version": "2.2.6",
           "package": "2.5.8",

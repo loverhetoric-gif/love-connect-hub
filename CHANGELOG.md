@@ -2,6 +2,15 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.5.9（2026-12-06）
+
+- 対象のレーン：（api）
+- 規格書 第19章（文書だけの変更。コードは変えない）：「使用量と知識の読み取り（`commons_begin` の答えに同梱する）」を足した。中継の `commons_begin` が「HUB 規格に読み取りの形が無いため未同梱」と返していた物を、LIFElive から読めるようにする。既存の形式・項目は変えない。
+  - `api.lifelive.commons.usage`（本文 `{}`）：`get_usage` から `level`・`advice`（200 字まで）・`seven_day`・`five_hour`（`used_percent`・`resets_at_jst`）・`pace` の要点（`status`・`daily_budget_percent`・`projected_at_reset_percent`・`deadline_jst`）・`stale` だけ。返事は 600 字まで。
+  - `api.lifelive.commons.knowledge`（本文 `{topic}`）：未解決の予兆・事故 `alerts` 5 件と、`topic` に前方一致する未解決の知識 `items` 5 件。1 件は `{id, topic, kind, title, body, last_seen}`、`body` は先頭 120 字。返事は 3,000 字まで、外した数は `more`。字数は Unicode のコードポイントで数える。
+  - 出すのは `lifelive`、呼び手は `worldrulers` だけ（ほかは `{code: "forbidden"}`）。形の誤りは `{code: "bad_input"}`。封筒は `v: 2`・`tk` 付き・`c: 1`、署名は必須。Service binding で `lifelive-api` の `POST /hub`。
+  - 中継は 2 つを同時に呼び、それぞれ 2 秒まで待つ。読めなければ項目を入れず「読み取れなかったため未同梱」と返し、`commons_begin` を失敗させない。記録ではないので配達の台帳に載せない。
+
 ## 2.5.8（2026-12-05）
 
 - 対象のレーン：（api）（record）（event）
