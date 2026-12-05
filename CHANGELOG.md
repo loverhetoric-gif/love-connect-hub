@@ -2,6 +2,13 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.5.7（2026-12-05）
+
+- 対象のレーン：（api）（record）（event）
+- 規格書 第19章（文書だけの変更。コードは変えない）：MCP 接続の許可・本人確認の 3 つの形式（`api.worldrulers.approval.request`・`api.worldrulers.approval.state`・`record.account.person.find`）の呼び手に、`hisohiso`・`lifelive`・`rhetoricstudio`・`worldorder` を足した（利用者の決定 2026-12-05：Google ログイン → 本人照合 → Face ID 承認）。ハブ ID の綴りは各アプリの main のコードで確かめた（HisoHiso `connector/src/commons/hub.ts`・LIFElive `api/src/commons/hub.ts`・Rhetoric Studio `connector/src/hub.js`・WORLD order. `connector/src/hub.js`）。WORLD order. の提案（`docs/提案_HUB規格書第19章_worldorder.md`）を取り込んだ。
+- アプリ同士のつなぎの実例に、共通の知らせ `event.<出す側のハブ ID>.notice`（受ける側 `worldrulers`）を足した。出す側に `chottomatte`（ChottoMatte `tools/hub/notice.mjs`。収集の監視の止まり・回復）を含む。
+- 中継の許可表（WORLD ruler. `relay/src/hubgate.ts`）とアカウントセンターの `CALLERS`（RhetoricISM）も同じ並びで直す（別の作業）。
+
 ## 2.5.6（2026-12-04）
 
 - 対象のレーン：（api）（record）
