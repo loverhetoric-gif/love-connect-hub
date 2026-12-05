@@ -1,5 +1,5 @@
 {
-  "package": "2.5.7",
+  "package": "2.5.8",
   "spec": 2,
   "lanes": [
     {
@@ -493,9 +493,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.3.6",
+      "version": "2.3.7",
       "updated": "2026-12-05",
       "history": [
+        {
+          "version": "2.3.7",
+          "package": "2.5.8",
+          "date": "2026-12-05",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：「COMMONS. の記録の配達（AI 接続の一本化）」を足した（WORLD ruler. 設計書 5.78。利用者の決定 2026-12-05、LIFElive 記録 2150・2153・2155・2156）。"
+        },
         {
           "version": "2.3.6",
           "package": "2.5.7",
