@@ -1,5 +1,5 @@
 {
   "rhetoricism": { "version": "1.7.0", "launchMotion": "none", "note": "ライブラリ（規格の本体）で画面を持たないため、画面・起動演出（LAUNCH-MOTION.md）・端末の最適化・パスワードは対象外。P34：docs/規格.md とコメントの造語（控え・受け口・合言葉・通り道・鍵・口・道など）を正式な用語に直した（2026-12-05）。残すのは保存される既定値の「ほかの道具から引用」（src/task.ts の TASK_DEFAULTS.quotedTitle。記録の題名として保存済みの値のため、RhetoricISM 1.4.0 の『保存済みの値は変更なし』に合わせて変えない）だけ" },
   "commons": { "version": "0.3.10", "login": "none", "note": "ライブラリでログイン画面を持たない。アプリ向けのトークンの部品（第18章）は提供するが、ログインそのものは各アプリとアカウントセンターが行う。0.3.10（§14 項 8-5・8-6）の影響なし：部品は Google を扱わず（sub は人の ID、ログインの方法は各アプリ側）、接続は人ごとで Google を外しても止まらない（項 8-5 のとおり）。外した Google のログインの無効化はアカウントセンターのログインの確認が第19章の既存の形式（record.account.person.find・record.account.google.list）で行うため、新しい形式は要らない。項 8-6 は画面だけの決まり" },
-  "lch": { "version": "2.5.6", "note": "自分自身が規格の本体。実装しているレーン：key・stream・sync・api・ai・record・event・media の全 8（lanes.json）。ほかに Swift・Kotlin の Rtc（stream・media）" }
+  "lch": { "version": "2.5.7", "note": "自分自身が規格の本体。実装しているレーン：key・stream・sync・api・ai・record・event・media の全 8（lanes.json）。ほかに Swift・Kotlin の Rtc（stream・media）" }
 }

@@ -1,5 +1,5 @@
 {
-  "package": "2.5.6",
+  "package": "2.5.7",
   "spec": 2,
   "lanes": [
     {
@@ -288,9 +288,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.2.4",
-      "updated": "2026-12-04",
+      "version": "2.2.5",
+      "updated": "2026-12-05",
       "history": [
+        {
+          "version": "2.2.5",
+          "package": "2.5.7",
+          "date": "2026-12-05",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：MCP 接続の許可・本人確認の 3 つの形式（api.worldrulers.approval.request・api.worldrulers.approval.state・record.account.person.find）の呼び手に、hisohiso・lifelive・rhetoricstudio・worldorder を足した（利用者の"
+        },
         {
           "version": "2.2.4",
           "package": "2.5.6",
@@ -486,9 +493,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.3.5",
-      "updated": "2026-12-04",
+      "version": "2.3.6",
+      "updated": "2026-12-05",
       "history": [
+        {
+          "version": "2.3.6",
+          "package": "2.5.7",
+          "date": "2026-12-05",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：MCP 接続の許可・本人確認の 3 つの形式（api.worldrulers.approval.request・api.worldrulers.approval.state・record.account.person.find）の呼び手に、hisohiso・lifelive・rhetoricstudio・worldorder を足した（利用者の"
+        },
         {
           "version": "2.3.5",
           "package": "2.5.6",
@@ -606,9 +620,16 @@
     {
       "name": "event",
       "label": "イベント",
-      "version": "2.2.1",
-      "updated": "2026-12-04",
+      "version": "2.2.2",
+      "updated": "2026-12-05",
       "history": [
+        {
+          "version": "2.2.2",
+          "package": "2.5.7",
+          "date": "2026-12-05",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：MCP 接続の許可・本人確認の 3 つの形式（api.worldrulers.approval.request・api.worldrulers.approval.state・record.account.person.find）の呼び手に、hisohiso・lifelive・rhetoricstudio・worldorder を足した（利用者の"
+        },
         {
           "version": "2.2.1",
           "package": "2.5.4",
