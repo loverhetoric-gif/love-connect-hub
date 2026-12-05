@@ -9,7 +9,7 @@
   - 記録の番号（重複防止の番号）は作業 ID ＋通し番号。封筒の新しい項目は作らず、`tk`（作業 ID）・`sq`（通し番号。begin は 1、note は AI が渡す 2 以上、end は付けない）・`id`＝`seqId(作業 ID, 通し番号)`（end は `<作業 ID>_end`）に載せる。送り直しは同じ番号で封筒を作り直し、`at` と `sig` だけ付け直す。
   - 受け手は `co`・`id` を一意のキーにして同じ番号を 1 件にし、`{code: "accepted"}`／`{code: "duplicate"}`（受付済み（重複））を返す。`409 DUPLICATE` も重複と同じに扱う。署名は必須。
   - 配達の状態は `pending`（未配達）・`delivered`（配達済み）の 2 つ。受け手の答えは別の列 `res`（`accepted`・`duplicate`・`refused:理由`）。中継が送り先ごとの配達の台帳を持つ。4xx も `pending` のまま送り直す。送り直しは 1・2・4・8・16・30 分、以後 30 分ごと。記録は捨てない。
-  - 送り先は WORLD ruler.（中継の中）と LIFElive（Service binding で `lifelive-api`）。形式は `record.worldrulers.commons.begin`・`note`・`end`、本文 `{tool, kind, accepted_at, data}`。突き合わせの `api.lifelive.commons.received` と移行完了の知らせ `event.worldrulers.commons.migrated` を足した。
+  - 送り先は WORLD ruler.（中継の中）と LIFElive（Service binding で `lifelive-api`）。形式は `record.worldrulers.commons.begin`・`note`・`end`、本文 `{tool, kind, accepted_at, data, verdict?}`（`verdict` は WORLD ruler. の判定。報告を含む `note` と `end` は判定の後に LIFElive へ送り、`<作業 ID>_end` は受け付けた 1 回だけ）。突き合わせの `api.lifelive.commons.received` と移行完了の知らせ `event.worldrulers.commons.migrated` を足した。
 
 ## 2.5.7（2026-12-05）
 
