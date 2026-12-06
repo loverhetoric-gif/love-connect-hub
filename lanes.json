@@ -1,5 +1,5 @@
 {
-  "package": "2.5.9",
+  "package": "2.5.10",
   "spec": 2,
   "lanes": [
     {
@@ -288,9 +288,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.2.7",
+      "version": "2.2.8",
       "updated": "2026-12-06",
       "history": [
+        {
+          "version": "2.2.8",
+          "package": "2.5.10",
+          "date": "2026-12-06",
+          "common": false,
+          "summary": "規格書 第18章・第19章（文書だけの変更。コードは変えない）：利用者が承認した「案 A」（2026-12-06）を書いた。ChottoMatte の収集ツール（Pixel 10a の Termux）の監視を Pixel の合図に移すため、会社の署名鍵を端末に置かずに、運用者の端末から受け取る形を決めた。"
+        },
         {
           "version": "2.2.7",
           "package": "2.5.9",
@@ -641,9 +648,16 @@
     {
       "name": "event",
       "label": "イベント",
-      "version": "2.2.3",
-      "updated": "2026-12-05",
+      "version": "2.2.4",
+      "updated": "2026-12-06",
       "history": [
+        {
+          "version": "2.2.4",
+          "package": "2.5.10",
+          "date": "2026-12-06",
+          "common": false,
+          "summary": "規格書 第18章・第19章（文書だけの変更。コードは変えない）：利用者が承認した「案 A」（2026-12-06）を書いた。ChottoMatte の収集ツール（Pixel 10a の Termux）の監視を Pixel の合図に移すため、会社の署名鍵を端末に置かずに、運用者の端末から受け取る形を決めた。"
+        },
         {
           "version": "2.2.3",
           "package": "2.5.8",
