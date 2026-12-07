@@ -1,5 +1,5 @@
 {
-  "package": "2.5.10",
+  "package": "2.5.11",
   "spec": 2,
   "lanes": [
     {
@@ -648,9 +648,16 @@
     {
       "name": "event",
       "label": "イベント",
-      "version": "2.2.4",
-      "updated": "2026-12-06",
+      "version": "2.2.5",
+      "updated": "2026-12-07",
       "history": [
+        {
+          "version": "2.2.5",
+          "package": "2.5.11",
+          "date": "2026-12-07",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：「アプリ同士のつなぎの実例」に、worldrulers → heavyworker の event.worldrulers.task.ended（作業の終わりの知らせ）の 1 行を足した。WORLD-rulers.（#203）と HeavyWorker（#163）で実装済みの形を、実装を読んで合わせた。既存の形式・項目は変えない。"
+        },
         {
           "version": "2.2.4",
           "package": "2.5.10",
