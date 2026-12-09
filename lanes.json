@@ -1,5 +1,5 @@
 {
-  "package": "2.5.13",
+  "package": "2.5.14",
   "spec": 2,
   "lanes": [
     {
@@ -309,9 +309,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.2.9",
-      "updated": "2026-12-08",
+      "version": "2.2.10",
+      "updated": "2026-12-09",
       "history": [
+        {
+          "version": "2.2.10",
+          "package": "2.5.14",
+          "date": "2026-12-09",
+          "common": false,
+          "summary": "規格書 第19章「使用量と知識の読み取り」（文書だけの変更。コードは変えない）：中継（worldrulers）は commons_begin で LIFElive の知識（api.lifelive.commons.knowledge）を読まず・同梱しないことにした（2026-12-09 利用者の決定「資産になっていなければ無意味。適切に保管されていなければトークンの浪費。一旦保管をやめる」。LIF"
+        },
         {
           "version": "2.2.9",
           "package": "2.5.12",
