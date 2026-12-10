@@ -1,5 +1,5 @@
 {
-  "package": "2.5.15",
+  "package": "2.5.16",
   "spec": 2,
   "lanes": [
     {
@@ -556,9 +556,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.3.10",
-      "updated": "2026-12-10",
+      "version": "2.3.11",
+      "updated": "2026-12-11",
       "history": [
+        {
+          "version": "2.3.11",
+          "package": "2.5.16",
+          "date": "2026-12-11",
+          "common": false,
+          "summary": "規格書 第19章 account ハブの形式（文書だけの変更。コードは変えない）：新しい形式 record.account.app.token.state を足した（2026-12-11 利用者の指示。Rhetoric Studio が横断の閲覧・編集を、ログアウト・接続の解除の直後から閉じるため。Rhetoric Studio 設計書 4-2-1）。"
+        },
         {
           "version": "2.3.10",
           "package": "2.5.15",
