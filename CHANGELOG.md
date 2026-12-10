@@ -2,6 +2,15 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.5.15（2026-12-10）
+
+- 対象のレーン：（record）
+- 規格書 第19章 account ハブの形式（文書だけの変更。コードは変えない）：アカウントセンターで、ひもづけた Google をメールアドレスで見分けられるようにした（2026-12-10 利用者の指示。仕事用・自社用・個人用の Google を使い分けていて、いまどれでログインしているかが分からないため。RhetoricISM COMMONS.md §14 項 5・8-6 を改めた）。
+  - `record.account.google.list` の返事の `items` に `email` を足した（Google が確かめた表示用のメール。無い時は `null`）。
+  - 新しい形式 `record.account.google.email` を足した（呼び手は `account` だけ。本文 `{person, auth_sha, email}`、返事 `{code}`：`ok`／`not_found`／`no_person`／`bad_input`）。
+  - メールは表示のためだけの値で、照合は今までどおり Google の識別子の SHA-256 だけ。メールは返事（一覧を除く）・記録・ログに出さない。
+  - 実装は RhetoricISM のアカウントセンター（台帳の移行 010・account ハブ・画面の裏側）。
+
 ## 2.5.14（2026-12-09）
 
 - 対象のレーン：（api）
