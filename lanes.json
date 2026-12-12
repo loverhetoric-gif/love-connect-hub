@@ -1,5 +1,5 @@
 {
-  "package": "2.5.16",
+  "package": "2.5.17",
   "spec": 2,
   "lanes": [
     {
@@ -556,9 +556,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.3.11",
-      "updated": "2026-12-11",
+      "version": "2.3.12",
+      "updated": "2026-12-12",
       "history": [
+        {
+          "version": "2.3.12",
+          "package": "2.5.17",
+          "date": "2026-12-12",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：PLEATS. の「人材と Rhetoricアカウント」の本人の画面と招待の承諾のために、形式を 6 つ足した（2026-12-12 利用者の決定。RhetoricISM アカウントセンター設計書 §21）。"
+        },
         {
           "version": "2.3.11",
           "package": "2.5.16",
