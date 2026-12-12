@@ -2,6 +2,13 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.5.17（2026-12-12）
+
+- 対象のレーン：（record）
+- 規格書 第19章（文書だけの変更。コードは変えない）：PLEATS. の「人材と Rhetoricアカウント」の本人の画面と招待の承諾のために、形式を 6 つ足した（2026-12-12 利用者の決定。RhetoricISM アカウントセンター設計書 §21）。
+  - account ハブ：`record.account.person.profile`（Rhetoric番号と主・副のアドレス）・`record.account.google.primary`（主の入れ替え）。呼び手は `account`（画面の裏側）だけ。
+  - PLEATS. のハブ（`pleats`）：`record.pleats.invitation.open`・`record.pleats.invitation.accept`・`record.pleats.invitation.decline`・`record.pleats.person.memberships`。呼び手は `account` だけ。
+
 ## 2.5.16（2026-12-11）
 
 - 対象のレーン：（record）
