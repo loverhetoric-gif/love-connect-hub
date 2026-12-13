@@ -1,5 +1,5 @@
 {
-  "package": "2.5.17",
+  "package": "2.5.18",
   "spec": 2,
   "lanes": [
     {
@@ -556,9 +556,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.3.12",
-      "updated": "2026-12-12",
+      "version": "2.3.13",
+      "updated": "2026-12-13",
       "history": [
+        {
+          "version": "2.3.13",
+          "package": "2.5.18",
+          "date": "2026-12-13",
+          "common": false,
+          "summary": "規格書 第19章「配達の状態」（文書だけの変更。コードは変えない）：COMMONS. の配達の台帳に 3 つ目の状態 failed（配達の失敗）を足し、WORLD ruler. 設計書 5.78.2・5.78.6 の実装に合わせた。"
+        },
         {
           "version": "2.3.12",
           "package": "2.5.17",
