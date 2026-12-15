@@ -1,5 +1,5 @@
 {
-  "package": "2.5.18",
+  "package": "2.5.19",
   "spec": 2,
   "lanes": [
     {
@@ -309,9 +309,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.2.10",
-      "updated": "2026-12-09",
+      "version": "2.2.11",
+      "updated": "2026-12-15",
       "history": [
+        {
+          "version": "2.2.11",
+          "package": "2.5.19",
+          "date": "2026-12-15",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：api.upbeater.run.request（出すのは upbeater、呼び手は worldrulers だけ）の行を足した。WORLD ruler. がマージの後に、Upbeater の手動実行（Mac の常駐の入れ替え commons-component-update）を起こすため。"
+        },
         {
           "version": "2.2.10",
           "package": "2.5.14",
