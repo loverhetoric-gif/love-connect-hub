@@ -1,13 +1,20 @@
 {
-  "package": "2.5.19",
+  "package": "2.5.20",
   "spec": 2,
   "lanes": [
     {
       "name": "key",
       "label": "キー",
-      "version": "2.2.1",
-      "updated": "2026-12-08",
+      "version": "2.2.2",
+      "updated": "2026-12-15",
       "history": [
+        {
+          "version": "2.2.2",
+          "package": "2.5.20",
+          "date": "2026-12-15",
+          "common": false,
+          "summary": "規格書 第21章「送るたびの証明」（文書だけの変更。コードは変えない）：2 つの決まりを足した。"
+        },
         {
           "version": "2.2.1",
           "package": "2.5.12",
