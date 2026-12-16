@@ -164,7 +164,7 @@ test("断る順：NOT_DECLARED → HUB_OFF → BAD_URL → HOST_NOT_ALLOWED → 
   assert.equal((await out.allowed("api.pleats.mail.send")).ok, true);
 });
 
-test("封筒はホスト＋パスと方法だけ。送り手の認証の見出しは捨て、API キーは認証の型だけが付ける", async () => {
+test("エンベロープはホスト＋パスと方法だけ。送り手の認証の見出しは捨て、API キーは認証の型だけが付ける", async () => {
   const r = rig();
   const out = await r.make();
   const res = await out.send("api.pleats.mail.send", {
@@ -189,7 +189,7 @@ test("封筒はホスト＋パスと方法だけ。送り手の認証の見出�
   assert.equal(rec.env!.tk, "w-a1B2c3D4");
   const text = JSON.stringify(r.records);
   for (const s of ["re_secret_value_123", "QUERYSECRET", "someone@example.com", "stolen"]) assert.ok(!text.includes(s), s);
-  // 社内（c=1）の封筒は本文を記録に残さない（len だけ）。中身の m・u は封筒の中にある
+  // 社内（c=1）のエンベロープは本文を記録に残さない（len だけ）。中身の m・u はエンベロープの中にある
   assert.equal(rec.env!.c, 1);
 
   // header 型：宣言した見出しの名前で付けてきた物も捨てる（大文字小文字を問わない）

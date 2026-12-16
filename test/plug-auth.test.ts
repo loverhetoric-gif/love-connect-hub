@@ -99,7 +99,7 @@ test("jwt-es256：今の apns の JSON（APNs）と、設定で書く App Store 
   assert.deepEqual(await ctx("jwt-es256", { type: "jwt-es256" }, legacy, { cache, now: () => T0 + 49 * 60_000 }), h);
   assert.notDeepEqual(await ctx("jwt-es256", { type: "jwt-es256" }, legacy, { cache, now: () => T0 + 51 * 60_000 }), h);
 
-  // 設定で発行者・鍵の ID・相手を書く（値は .p8 の PEM だけ）
+  // 設定で発行者・秘密鍵の ID・相手を書く（値は .p8 の PEM だけ）
   const cfg = { type: "jwt-es256", iss: "57246542-96fe-1a63-e053-0824d011072a", kid: "2X9R4HXF34", aud: "appstoreconnect-v1", typ: "JWT", ttlSec: 1200, scheme: "Bearer" };
   const a = await ctx("jwt-es256", cfg, p8);
   assert.match(a.authorization!, /^Bearer /);
