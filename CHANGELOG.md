@@ -2,6 +2,11 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.7.4（2026-12-16）
+
+- 対象のレーン：全レーン
+- 文言だけの変更（動きは変えていない）：2.7.1 より前の分も含めて、規格書・変更履歴・`src/` のコメントとエラーの文・`test/` の試験の名前とコメントの独自の言い換えを、正式な用語にそろえた（Version・Phase・エンベロープ・受信エンドポイント・中継エンドポイント・送信エンドポイント・スコープ・署名シークレット・署名用の秘密鍵・復帰トークン・ハートビート・マーカー など）。通信の中身に出るフィールド名・関数名・型名・エラーコード・ファイル名は変えていない。
+
 ## 2.7.3（2026-12-16）
 
 - 対象のレーン：API（`api`）・AI（`ai`）・イベント（`event`）
@@ -10,12 +15,12 @@
 ## 2.7.2（2026-12-16）
 
 - 対象のレーン：API（`api`）・AI（`ai`）・イベント（`event`）
-- 文言だけの変更（動きは変えていない）：2.6.0〜2.7.1 で足した規格書（第19章・第25章）・変更履歴・`src/` の出口・中継口・Webhook の受け口の説明とエラーの文を、正式な用語（Version・エンベロープ・受信エンドポイント・署名シークレット・秘密鍵・公開鍵・設定 など）にそろえた。
+- 文言だけの変更（動きは変えていない）：2.6.0〜2.7.1 で足した規格書（第19章・第25章）・変更履歴・`src/` の出口・中継エンドポイント・Webhook の受信エンドポイントの説明とエラーの文を、正式な用語（Version・エンベロープ・受信エンドポイント・署名シークレット・秘密鍵・公開鍵・設定 など）にそろえた。
 
 ## 2.7.1（2026-12-16）
 
 - 対象のレーン：全レーン
-- 規格書 第25章：試験でも本物の形の秘密の値（API キー・トークン・署名の秘密・秘密鍵）をソースに書かず、必要なら実行時に組み立てる作り物を使う、を足した（GitHub の秘密検出が試験の値を検出したため）。
+- 規格書 第25章：試験でも本物の形の秘密の値（API キー・トークン・署名シークレット・秘密鍵）をソースに書かず、必要なら実行時に組み立てる作り物を使う、を足した（GitHub の秘密検出が試験の値を検出したため）。
 - 試験：Svix 方式の署名の試験を、説明書の例の値ではなく、試験の中で組み立てた作り物の署名シークレットと、説明書の手順で試験の中で計算した署名で確かめる形にした。別の署名シークレットで作った署名を断る確かめも足した。出口の試験の秘密鍵の見出しも、実行時の連結で作る形にした。`src/` の動きは変えていない。
 
 ## 2.7.0（2026-12-16）
@@ -27,19 +32,19 @@
   - 認証の型 `form-login`（9 種目）：`login: { url, fields, session: 'cookie' | 'token' }`。土台がログイン画面へ送り、受け取ったセッションを付けて呼ぶ。セッションは動いている間の記憶にだけ置く。断られたら 1 回だけログインし直し、それでも断られたら（ログイン自体を断られた時も）そのプラグだけ止め、台帳に「ログイン失敗」と残して `onNotice` で知らせる（呼ぶ側が `event.<ハブ>.notice` で送る）。止めたプラグは `resume` まで送らない（`LOGIN_STOPPED`）。止めた状態の記録の置き場所は差し込み式（`stops`）。検査は、`keyKind: 'login'` と一緒か・`login.url` が https で `hosts` に入っているかを見る。
   - `secretBody`（任意）：各アプリの秘密欄へ書き込むプラグの設定。土台はこの設定のプラグの本文と見出しを台帳に残さず、送り直しは呼ぶ側が保管庫から作り直した本文（`refill`）でだけ行う（無ければ `NO_BODY` で送らない）。
   - `allowed` は、保管庫の読み方と止めた状態の記録を確かめるため、待つ形（Promise）にした。
-- 規格書 第19章：`api.heavyworker.key.has`（Rhetoric Studio が、HeavyWorker に API キー・ログイン情報が預けてあるかを名前だけで問う。値は返さない）と、`api.rhetoricstudio.plug.host.add`（HeavyWorker で本人が承認した宛先を、Rhetoric Studio のプラグの宛先に 1 行足す。Rhetoric Studio #41 の受け口と同じ形）を足した。
+- 規格書 第19章：`api.heavyworker.key.has`（Rhetoric Studio が、HeavyWorker に API キー・ログイン情報が預けてあるかを名前だけで問う。値は返さない）と、`api.rhetoricstudio.plug.host.add`（HeavyWorker で本人が承認した宛先を、Rhetoric Studio のプラグの宛先に 1 行足す。Rhetoric Studio #41 の受信エンドポイントと同じ形）を足した。
 - 規格書 第20章：ログイン情報も同じ置き場所の書き方で、HeavyWorker 自身のプラグだけ `vault:名前` で読む、を足した。
 
 ## 2.6.0（2026-12-16）
 
 - 対象のレーン：API（`api`）・AI（`ai`）・イベント（`event`）
-- 規格書 第25章「外部のクラウドサービスへの出口（共通の土台とプラグ）」を足した（設計書「HUB. 以外の接続を断る」の決める点19・2026-12-16 の決定のうち、HUB. 本体の部分）。外部のクラウドサービスは、サービスごとに送り口を作らず、共通の土台＋サービスごとのプラグの宣言でつなぐ。
+- 規格書 第25章「外部のクラウドサービスへの出口（共通の土台とプラグ）」を足した（設計書「HUB. 以外の接続を断る」の決める点19・2026-12-16 の決定のうち、HUB. 本体の部分）。外部のクラウドサービスは、サービスごとに送信エンドポイントを作らず、共通の土台＋サービスごとのプラグの宣言でつなぐ。
   - 出口の共通の土台 `createOutbound`：送る前に `NOT_DECLARED`・`HUB_OFF`・`BAD_URL`・`HOST_NOT_ALLOWED`（https・宣言のホスト・パスの頭）・`BAD_ENVELOPE`・`NO_KEY` の順で確かめる。送るたびにエンベロープ（ホスト＋パスと方法だけ）を作って記録する。送り手が付けてきた認証の見出しは捨てる。やり直しは `attempts` とレーンの締め切りまで、`Retry-After`（秒・HTTP の日付）を守る。送り先の回しにはついて行かない。
   - 届かなかった物の台帳（差し込み式 `OutboundLedger`・暗号化は必須）と、API キーを入れ直した後の送り直し `resend`・`resendAll`。
   - 認証の型の一覧（`plug-auth.ts`）：`none`・`header`・`bearer`・`basic`・`google-sa`・`jwt-es256`・`vapid`・`oauth-refresh`。今の N.S Connection の `external` の宣言（`header:名前`・`google:範囲`・`apns`・`vapid`）は、そのまま読む。一覧に無い型は宣言を組む時に落とす。
-  - Webhook の受け口 `createWebhookHandler`（`/lch/v1/hook/<プラグ名>`）と署名の型 `hmac-sha256`（GitHub など）・`svix`（Resend など）。Apple の Webhook の署名は公開の説明で確かめられず未確認のため、型を作らない。
-  - 中継口 `openRelay`（`love-connect-hub/relay`。Node.js 専用）：https の中継（CONNECT を宣言のホスト名にだけ）と Web 以外の中継（宣言のホスト名と番号にだけ）。つなぐたびにエンベロープを 1 通記録する。
-  - 配る前の検査 `checkPlugs`：形式・宛先・名前の重なり、認証の型と署名の型、https、API キーの置き場所、Webhook の受け口のパスを見て、問題をすべて返す。
+  - Webhook の受信エンドポイント `createWebhookHandler`（`/lch/v1/hook/<プラグ名>`）と署名の型 `hmac-sha256`（GitHub など）・`svix`（Resend など）。Apple の Webhook の署名は公開の説明で確かめられず未確認のため、型を作らない。
+  - 中継エンドポイント `openRelay`（`love-connect-hub/relay`。Node.js 専用）：https の中継（CONNECT を宣言のホスト名にだけ）と Web 以外の中継（宣言のホスト名と番号にだけ）。つなぐたびにエンベロープを 1 通記録する。
+  - 配る前の検査 `checkPlugs`：形式・宛先・名前の重なり、認証の型と署名の型、https、API キーの置き場所、Webhook の受信エンドポイントのパスを見て、問題をすべて返す。
 - 第20章：外部のクラウドサービスの API キーは、プラグの宣言に `env:名前` で書き、値は HeavyWorker が書き込む、と改めた（前は `ut:` を先に考えるとしていた。今の `ut:` の物はそのまま使ってよい）。iPhone・Android・Mac のアプリには外部サービスの API キーを置かない、を足した。
 - `http.ts`：本文をバイト列のまま上限まで読む `readLimitedBytes` を足した（`readLimited` はこれを使う。動きは同じ）。
 
@@ -53,7 +58,7 @@
 ## 2.5.21（2026-12-16）
 
 - 対象のレーン：（api）
-- 第18章：招待の受け取り用の印（scope `invite_accept`）と `email_sha256` クレームを足した。印の付いた認可は必ずログインを通し、Google が確かめたメール（`email_verified`）がある時だけ、認可コードの交換で出すアクセストークンに正規化したメールの SHA-256 を足す（リフレッシュでは付けない・保存しない）。
+- 第18章：招待の受け取り用のスコープ（`invite_accept`）と `email_sha256` クレームを足した。このスコープの付いた認可は必ずログインを通し、Google が確かめたメール（`email_verified`）がある時だけ、認可コードの交換で出すアクセストークンに正規化したメールの SHA-256 を足す（リフレッシュでは付けない・保存しない）。
 - `createAppTokenServer`：アプリの登録の `scopes`・`invalid_scope`・`hooks.person` が `{ person, emailSha256 }` を返せる・`AuthorizeFlow.scope`。`AppTokenStore` の `issueCode` に `emailSha256`、`redeemCode` の答えに `emailSha256`。`createAppTokenClient.startAuthorization({ scope })`。
 - 第19章：`record.account.app.code.issue`・`app.code.redeem` の `email_sha`、`person.provision`・`person.claim.check` の `email_sha` の正規化（Gmail の `.`・`+`）。
 
@@ -61,15 +66,15 @@
 
 - 対象のレーン：キー（`key`）
 - 規格書 第21章「送るたびの証明」（文書だけの変更。コードは変えない）：2 つの決まりを足した。
-  - トークンの代わりの資格（ログイン状態の復帰の鍵など）で入り直す呼び出しは、その資格をトークンとみなして同じ文に署名する。サーバーは、その資格の端末が端末のキーに結び付いていれば、入り直す前に証明を確かめる。ログアウトには求めなくてよい。
+  - トークンの代わりの資格（ログイン状態の復帰トークンなど）で入り直す呼び出しは、その資格をトークンとみなして同じ文に署名する。サーバーは、その資格の端末が端末のキーに結び付いていれば、入り直す前に証明を確かめる。ログアウトには求めなくてよい。
   - 同じ呼び出しの中で証明を二度確かめない。本人確認で確かめた結果を後の処理に渡す。
-  - 理由：PLEATS. で、結び付いたアプリの復帰の鍵だけで（証明なしで）入り直せたこと、結び付け直しで同じ証明を 2 回確かめて `DEVICE_REPLAY` になり、アプリが端末のキーを捨てていたことが分かったため（2026-12-15。PLEATS-web の `docs/LOVE_connect_HUB_当てはめ_設計書.md` 第11章）。
+  - 理由：PLEATS. で、結び付いたアプリの復帰トークンだけで（証明なしで）入り直せたこと、結び付け直しで同じ証明を 2 回確かめて `DEVICE_REPLAY` になり、アプリが端末のキーを捨てていたことが分かったため（2026-12-15。PLEATS-web の `docs/LOVE_connect_HUB_当てはめ_設計書.md` 第11章）。
 
 ## 2.5.19（2026-12-15）
 
 - 対象のレーン：（api）
 - 規格書 第19章（文書だけの変更。コードは変えない）：`api.upbeater.run.request`（出すのは `upbeater`、呼び手は `worldrulers` だけ）の行を足した。WORLD ruler. がマージの後に、Upbeater の手動実行（Mac の常駐の入れ替え `commons-component-update`）を起こすため。
-  - 受ける組み合わせは、呼び手・リポジトリ・workflow・`inputs` の値まで固定の許可リストだけ。汎用の手動実行の口にしない。
+  - 受ける組み合わせは、呼び手・リポジトリ・workflow・`inputs` の値まで固定の許可リストだけ。汎用の手動実行のエンドポイントにしない。
   - 返事は同じ HTTP で `{code, run?}`。実行の結果は返さない。
 
 ## 2.5.18（2026-12-13）
@@ -117,7 +122,7 @@
 
 - 対象のレーン：（record）
 - 規格書 第19章（文書だけの変更。コードは変えない）：アカウントセンター（`account`）の形式を 3 つ足した。利用者の決定（2026-12-08。PLEATS. のログインをアカウントセンター経由にし、既存の社員の rhetoricアカウントを仮作成して、初回ログインで本登録にする）。
-  - `record.account.person.provision`：呼び手は `pleats`（PLEATS. のサーバー）だけ。本文 `{email_sha}`、返事 `{code, id}`。同じメールなら同じ人の ID。メールそのものは封筒に入れない。
+  - `record.account.person.provision`：呼び手は `pleats`（PLEATS. のサーバー）だけ。本文 `{email_sha}`、返事 `{code, id}`。同じメールなら同じ人の ID。メールそのものはエンベロープに入れない。
   - `record.account.person.claim.check`・`record.account.person.claim`：呼び手は `account`（画面の裏側）だけ。Google が確かめたメールの SHA-256 が仮作成と一致し、利用規約に同意した時だけ、その Google を結んで本登録にする（人の ID は変わらない）。一致しなければ結ばない。
   - メールの SHA-256 は `google-email-v1` の改行 メール（前後の空白を除き小文字にしたもの）。仮作成の間だけ台帳に置き、本登録で消す。正本は RhetoricISM `docs/account-center/設計書.md` §19。
 
@@ -135,16 +140,16 @@
 
 - 対象のレーン：（event）
 - 規格書 第19章（文書だけの変更。コードは変えない）：「アプリ同士のつなぎの実例」に、`worldrulers` → `heavyworker` の `event.worldrulers.task.ended`（作業の終わりの知らせ）の 1 行を足した。WORLD-rulers.（#203）と HeavyWorker（#163）で実装済みの形を、実装を読んで合わせた。既存の形式・項目は変えない。
-  - 本文 `{task, origin, title, reason, at}`、封筒 `v: 2`・`c: 1`・`id` ＝ `<作業 ID>_e<at>`・`tk` ＝ 作業 ID、署名は必須（会社ごとの 1 本のキー。値は書かない）。
+  - 本文 `{task, origin, title, reason, at}`、エンベロープ `v: 2`・`c: 1`・`id` ＝ `<作業 ID>_e<at>`・`tk` ＝ 作業 ID、署名は必須（会社ごとの 1 本のキー。値は書かない）。
   - Service binding の内部の住所だけで送り、公開のアドレスでは送らず・受けない。1 回だけ送り、送れなくても作業の終了は止めない。
-  - 知らせは起こす合図だけで、タブを閉じるかは WORLD ruler. への問い合わせの答えで決める（偽物・送り直しでは閉じない）。予備は 2 分ごとの問い合わせ。
+  - 知らせは起動の通知だけで、タブを閉じるかは WORLD ruler. への問い合わせの答えで決める（偽物・送り直しでは閉じない）。予備は 2 分ごとの問い合わせ。
 
 ## 2.5.10（2026-12-06）
 
 - 対象のレーン：（api）（event）
-- 規格書 第18章・第19章（文書だけの変更。コードは変えない）：利用者が承認した「案 A」（2026-12-06）を書いた。ChottoMatte の収集ツール（Pixel 10a の Termux）の監視を Pixel の合図に移すため、会社の署名鍵を端末に置かずに、運用者の端末から受け取る形を決めた。
-  - 第18章に節「運用者の端末（常駐の道具）からの受け取り：端末専用トークン」を足した。認める条件（運用者が持つ端末・端末ごとに 1 本で乱数 32 バイト以上・取り消せる・会社の署名鍵は持たない・送れる内容はサーバーが許可表で限る）、受けるサーバーの決まり（SHA-256 だけを持ち、定数時間で比べ、中身をサーバーとして扱う。生存の合図は報告・通知にしない）、トークンの預かり（HeavyWorker の保管庫）、禁止（会社の署名鍵を端末に置く・トークンをリポジトリ・ログ・チャットに書く・アプリで使う）を書いた。
-  - 第19章の宣言の控えに、`chottomatte` の収集ツールは端末専用トークンで `worldrulers` の中継に送り、中継が扱う旨を足した（正本は WORLD ruler. 設計書 9.6。中継の担当が書く）。既存の形式・項目は変えない。
+- 規格書 第18章・第19章（文書だけの変更。コードは変えない）：利用者が承認した「案 A」（2026-12-06）を書いた。ChottoMatte の収集ツール（Pixel 10a の Termux）の監視を Pixel のハートビートに移すため、会社の署名シークレットを端末に置かずに、運用者の端末から受け取る形を決めた。
+  - 第18章に節「運用者の端末（常駐の道具）からの受け取り：端末専用トークン」を足した。認める条件（運用者が持つ端末・端末ごとに 1 本で乱数 32 バイト以上・取り消せる・会社の署名シークレットは持たない・送れる内容はサーバーが許可表で限る）、受けるサーバーの決まり（SHA-256 だけを持ち、定数時間で比べ、中身をサーバーとして扱う。ハートビートは報告・通知にしない）、トークンの預かり（HeavyWorker の保管庫）、禁止（会社の署名シークレットを端末に置く・トークンをリポジトリ・ログ・チャットに書く・アプリで使う）を書いた。
+  - 第19章の宣言の写しに、`chottomatte` の収集ツールは端末専用トークンで `worldrulers` の中継に送り、中継が扱う旨を足した（正本は WORLD ruler. 設計書 9.6。中継の担当が書く）。既存の形式・項目は変えない。
 
 ## 2.5.9（2026-12-06）
 
@@ -152,14 +157,14 @@
 - 規格書 第19章（文書だけの変更。コードは変えない）：「使用量と知識の読み取り（`commons_begin` の答えに同梱する）」を足した。中継の `commons_begin` が「HUB 規格に読み取りの形が無いため未同梱」と返していた物を、LIFElive から読めるようにする。既存の形式・項目は変えない。
   - `api.lifelive.commons.usage`（本文 `{}`）：`get_usage` から `level`・`advice`（200 字まで）・`seven_day`・`five_hour`（`used_percent`・`resets_at_jst`）・`pace` の要点（`status`・`daily_budget_percent`・`projected_at_reset_percent`・`deadline_jst`）・`stale` だけ。返事は 600 字まで。
   - `api.lifelive.commons.knowledge`（本文 `{topic}`）：未解決の予兆・事故 `alerts` 5 件と、`topic` に前方一致する未解決の知識 `items` 5 件。1 件は `{id, topic, kind, title, body, last_seen}`、`body` は先頭 120 字。返事は 3,000 字まで、外した数は `more`。字数は Unicode のコードポイントで数える。
-  - 出すのは `lifelive`、呼び手は `worldrulers` だけ（ほかは `{code: "forbidden"}`）。形の誤りは `{code: "bad_input"}`。封筒は `v: 2`・`tk` 付き・`c: 1`、署名は必須。Service binding で `lifelive-api` の `POST /hub`。
+  - 出すのは `lifelive`、呼び手は `worldrulers` だけ（ほかは `{code: "forbidden"}`）。形の誤りは `{code: "bad_input"}`。エンベロープは `v: 2`・`tk` 付き・`c: 1`、署名は必須。Service binding で `lifelive-api` の `POST /hub`。
   - 中継は 2 つを同時に呼び、それぞれ 2 秒まで待つ。読めなければ項目を入れず「読み取れなかったため未同梱」と返し、`commons_begin` を失敗させない。記録ではないので配達の台帳に載せない。
 
 ## 2.5.8（2026-12-05）
 
 - 対象のレーン：（api）（record）（event）
 - 規格書 第19章（文書だけの変更。コードは変えない）：「COMMONS. の記録の配達（AI 接続の一本化）」を足した（利用者の決定 2026-12-05、LIFElive 記録 2150・2153・2155・2156。名前は WORLD ruler. 設計書 5.78 の確定（記録 2167）に合わせた）。
-  - 記録の番号（重複防止の番号）は作業 ID ＋通し番号。封筒の新しい項目は作らず、`tk`（作業 ID）・`sq`（通し番号。begin は 1、note は AI が渡す 2 以上、end は付けない）・`id`＝`seqId(作業 ID, 通し番号)`（end は `<作業 ID>_end`）に載せる。送り直しは同じ番号で封筒を作り直し、`at` と `sig` だけ付け直す。
+  - 記録の番号（重複防止の番号）は作業 ID ＋通し番号。エンベロープの新しい項目は作らず、`tk`（作業 ID）・`sq`（通し番号。begin は 1、note は AI が渡す 2 以上、end は付けない）・`id`＝`seqId(作業 ID, 通し番号)`（end は `<作業 ID>_end`）に載せる。送り直しは同じ番号でエンベロープを作り直し、`at` と `sig` だけ付け直す。
   - 受け手は `co`・`id` を一意のキーにして同じ番号を 1 件にし、`{code: "accepted"}`／`{code: "duplicate"}`（受付済み（重複））を返す。`409 DUPLICATE` も重複と同じに扱う。署名は必須。
   - 配達の状態は `pending`（未配達）・`delivered`（配達済み）の 2 つ。受け手の答えは別の列 `res`（`accepted`・`duplicate`・`refused:理由`）。中継が送り先ごとの配達の台帳を持つ。4xx も `pending` のまま送り直す。送り直しは 1・2・4・8・16・30 分、以後 30 分ごと。記録は捨てない。
   - 送り先は WORLD ruler.（中継の中）と LIFElive（Service binding で `lifelive-api`）。形式は `record.worldrulers.commons.begin`・`note`・`end`、本文 `{tool, kind, accepted_at, data, verdict?}`（`verdict` は WORLD ruler. の判定。報告を含む `note` と `end` は判定の後に LIFElive へ送り、`<作業 ID>_end` は受け付けた 1 回だけ）。突き合わせの `api.lifelive.commons.received` と移行完了の知らせ `event.worldrulers.commons.migrated` を足した。
@@ -181,7 +186,7 @@
 - 対象のレーン：（record）
 - 規格書 第19章（文書だけの変更。コードは変えない）：アカウントセンターで、1 つの LOVE rhetoric ID に 2 つ目の Google を足す・外すための形式を 4 つ足した（利用者の指示 2026-12-04。RhetoricISM COMMONS.md §14 項 5・7・8）。出すのは `account`、呼べるのはアカウントセンターの画面の裏側（`by` ＝ `account`）だけ。
   - `record.account.google.list`（一覧。Google の SHA-256 は返さない）・`record.account.google.add.begin`／`add.complete`（ログインした状態で始め、2 つ目の Google の確認の後に終える。2 つまで・別の ID に重ねない・5 分で期限切れ）・`record.account.google.remove`（残す側の Google の確認の後。最後の 1 つは外せない）。
-  - account の行の数の説明を 19 行に直した（前の版の `ledger.export` を数えていなかった）。
+  - account の行の数の説明を 19 行に直した（前の Versionの `ledger.export` を数えていなかった）。
 
 ## 2.5.4（2026-12-04）
 
@@ -210,13 +215,13 @@
   - HeavyWorker が呼ぶ形式は上の 3 つ。2 番目の要素がほかのハブなので、この章の決まりどおり出すハブの行の呼び手に書き、HeavyWorker の `emits` には入れない（呼ぶ形式として分けて書く）と書いた。
   - 「外とのつなぎ方」に MCP のアドレスを書いた：ホスト 1 つ `https://mcp.loverhetoric.com` の下に、パスでアプリを分ける（第 1 弾は `/heavyworker` と `/worldruler`）。
 - Upbeater の検査 `.upbeater/check.yml` を足した（`npm ci` と `npm run check`）。マージの前に、PR の先頭のコミットで検査が通ることを確かめるため。
-- 第19章の正本の決まりで前の版から入っていた `record.account.ledger.export`（#37）も、この版に含む。
+- 第19章の正本の決まりで前の Versionから入っていた `record.account.ledger.export`（#37）も、この Versionに含む。
 
 ## 2.5.0（2026-12-03）
 
 - 対象のレーン：全レーン
 - **受信エンドポイントに「署名を必須にする」設定 `requireSignature` を足した**（規格書 第12章・第19章）。true のとき、機密の区分にかかわらず署名の無いエンベロープを、キーを探す前に `SIGNATURE_REQUIRED` で断る。既定は false（これまでどおり、署名が必須なのは機密以上だけ）。
-- 台帳を扱うハブ（`account` など）は `requireSignature: true` にする、と規格書に書いた。呼び手の許可表は `by` の申告を見るだけなので、署名の無い区分 1 の封筒では `by` を偽って台帳まで届いてしまうため。
+- 台帳を扱うハブ（`account` など）は `requireSignature: true` にする、と規格書に書いた。呼び手の許可表は `by` の申告を見るだけなので、署名の無い区分 1 のエンベロープでは `by` を偽って台帳まで届いてしまうため。
 - テスト：TypeScript 189 件（今回 2 件を追加）。Swift・Kotlin は受信エンドポイントを持たないので変更なし。
 
 ## 2.4.0（2026-12-02）
@@ -229,8 +234,8 @@
   - アプリ側のクライアント `createAppTokenClient`（`oauth-client.ts`）：PKCE・`state`・`iss` の確かめ・リフレッシュは同時に 1 本だけ・新しい値を先に保存・`invalid_grant` ならログインからやり直し
   - 出したトークンを第18章の `createTokenVerifier` が受け取ることを、試験で常に確かめる
 - 規格書 第18章を実装に合わせて書き直した（アプリの登録の形・認可の要求・トークンの要求・クレーム・数の範囲・メタデータなど、これまで書いていなかった決まりを足した）。
-  - Swift 実装 `HubOAuthClient`（actor。Keychain 版の置き場所・`ASWebAuthenticationSession` 版のブラウザ）と、Kotlin 実装 `OAuthClient`（Android Keystore 版の置き場所・ブラウザは差し込み）を追加。TypeScript と同じ動き
-  - 署名の互換：アカウントセンターが自前で持っていた封筒の署名と、HUB. の `signEnvelope`・`verifyEnvelope` が、同じ入力から同じ署名を作ることを、固定の値で確かめた（`test/envelope-compat.test.ts`）
+  - Swift 実装 `HubOAuthClient`（actor。Keychain を使う置き場所・`ASWebAuthenticationSession` を使うブラウザ）と、Kotlin 実装 `OAuthClient`（Android Keystore を使う置き場所・ブラウザは差し込み）を追加。TypeScript と同じ動き
+  - 署名の互換：アカウントセンターが自前で持っていたエンベロープの署名と、HUB. の `signEnvelope`・`verifyEnvelope` が、同じ入力から同じ署名を作ることを、固定の値で確かめた（`test/envelope-compat.test.ts`）
 - 相互の確認：Swift・Kotlin のクライアントが、本物の出す側（`createAppTokenServer`）とつながることを確かめた（ログイン・期限の取り直し・再利用の検知・`signOut`。`swift/Interop/oauth-server.ts`）
 - account ハブの形式 6 つ（第19章）の許可表への登録を、利用者が承認した（2026-12-02）。実施は account ハブの再公開と同時（別の承認）。
 - 規格書 第19章（文書だけの変更。コードは変えない）：account ハブの呼び手を、RhetoricISM の許可表（`account-center/hub/account-hub.ts` の `CALLERS`）に合わせた。`record.account.person.find` に `worldrulers` を足し、`device.register`・`check`・`remove`・`list` を `worldrulers`（COMMONS. の中継）とアカウントセンターの画面の裏側に直し、`device.list` の返事の形を書いた。許可表に無い送り手は署名が合っても `forbidden`、`app.touch` はアプリごとの登録まで誰も呼べないことも書いた。
@@ -240,8 +245,8 @@
 
 - 対象のレーン：レコード（`record`）
 - **アプリ向けのトークンを出すエンドポイントを規格にした**（規格書 第18章「アプリ向けのトークンを出すエンドポイント（OAuth 2.0）」）。OAuth 2.0 の認可コード＋PKCE（S256 だけ）・公開クライアント・戻り先の完全一致・ES256 の JWT（最長 1 時間）・リフレッシュは使うたびに入れ替え＋再利用で接続ごと失効・保存は SHA-256 だけ・数の上限なし。独自のトークンの出し方を作らず、第18章の `createTokenVerifier` が受け取る形に揃える。
-- account ハブの形式 6 つ（`record.account.app.code.issue`・`app.code.redeem`・`app.token.refresh`・`app.token.revoke`・`person.grants`・`person.grant.revoke`）を第19章に控えた。`record.account.app.touch` の「20 まで」と `limit` を外した（使ったアプリの数に上限なし）。
-- 許可表への登録は承認の後。コードの部品化（出す側の共通部品）は次の版で行う。
+- account ハブの形式 6 つ（`record.account.app.code.issue`・`app.code.redeem`・`app.token.refresh`・`app.token.revoke`・`person.grants`・`person.grant.revoke`）を第19章に書き写した。`record.account.app.touch` の「20 まで」と `limit` を外した（使ったアプリの数に上限なし）。
+- 許可表への登録は承認の後。コードの部品化（出す側の共通部品）は次の Versionで行う。
 - テストは変更なし（文書のみ）。
 
 ## 2.2.0（2026-11-18）

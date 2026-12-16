@@ -1,4 +1,4 @@
-// 署名の互換の確認：アカウントセンター（RhetoricISM account-center/web/src/crypto.ts・hub.ts）が自前で持っていた封筒の署名と、
+// 署名の互換の確認：アカウントセンター（RhetoricISM account-center/web/src/crypto.ts・hub.ts）が自前で持っていたエンベロープの署名と、
 // HUB. の部品（signEnvelope・verifyEnvelope）が、同じ入力から同じ署名を作ることを、固定の値で確かめる。
 // アカウントセンターを HUB. の部品に載せ替えても、台帳（account ハブ）との通信が壊れないことの根拠。
 import { test } from "node:test";

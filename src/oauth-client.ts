@@ -79,7 +79,7 @@ export interface PendingAuthorization {
 }
 
 export interface AppTokenClient {
-  /** scope は規格書 第18章の APP_SCOPES だけ（招待の受け取り用の印は invite_accept） */
+  /** scope は規格書 第18章の APP_SCOPES だけ（招待の受け取り用のスコープは invite_accept） */
   startAuthorization(opts?: { forceLogin?: boolean; scope?: string }): Promise<PendingAuthorization>;
   /** 戻り先で受けた URL を渡す。state・iss を確かめてからコードを交換し、トークンを保存する */
   finishAuthorization(pending: PendingAuthorization, callbackUrl: string): Promise<void>;

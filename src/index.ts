@@ -36,7 +36,7 @@ export * from "./plug-auth.ts";
 export * from "./plug.ts";
 export * from "./outbound.ts";
 export * from "./webhook.ts";
-// 中継口（relay.ts）は node:net を使うため、ここからは出さない（love-connect-hub/relay から読む）
+// 中継エンドポイント（relay.ts）は node:net を使うため、ここからは出さない（love-connect-hub/relay から読む）
 
 import { LANES } from "./lanes.ts";
 import type { Envelope } from "./envelope.ts";

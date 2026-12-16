@@ -63,7 +63,7 @@ export async function readLimited(req: Request, max: number): Promise<string | u
   return all === undefined ? undefined : new TextDecoder("utf-8", { fatal: false }).decode(all);
 }
 
-/** 本文を上限までバイト列のまま読む（署名を確かめる Webhook の受け口など、生のバイト列が要るとき）。決まりは readLimited と同じ */
+/** 本文を上限までバイト列のまま読む（署名を確かめる Webhook の受信エンドポイントなど、生のバイト列が要るとき）。決まりは readLimited と同じ */
 export async function readLimitedBytes(req: Request, max: number): Promise<Uint8Array | undefined> {
   const declared = Number(req.headers.get("content-length") ?? "NaN");
   if (Number.isFinite(declared) && declared > max) return undefined;

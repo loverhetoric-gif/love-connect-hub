@@ -1,4 +1,4 @@
-// アプリ向けのトークンの台帳の形と、台帳の決まりの見本（試験用・開発用のメモリ版）。規格書 第18章。
+// アプリ向けのトークンの台帳の形と、台帳の決まりの見本（試験用・開発用のメモリ上の実装）。規格書 第18章。
 // 本物の台帳（データベース・account ハブ）は、同じ決まりで作り、同じ試験（test/oauth-store.test.ts）を通す。
 // 台帳が保存するのは、認可コード・リフレッシュトークンの SHA-256（小文字の 16 進）だけ。値そのものは受け取らない。
 
@@ -14,7 +14,7 @@ export interface CodeIssueInput {
   codeSha: string;
   /** コードの有効（秒） */
   ttl: number;
-  /** 招待の受け取り用の印（scope `invite_accept`）のログインで、Google が確かめたメールの SHA-256（email_sha256 クレーム。規格書 第18章）。コードと一緒にだけ持ち、交換で返したら持たない */
+  /** 招待の受け取り用のスコープ（`invite_accept`）のログインで、Google が確かめたメールの SHA-256（email_sha256 クレーム。規格書 第18章）。コードと一緒にだけ持ち、交換で返したら持たない */
   emailSha256?: string;
 }
 
@@ -97,7 +97,7 @@ export interface MemoryAppTokenStore extends AppTokenStore {
   grantActive(grant: string): boolean;
 }
 
-/** メモリ版の台帳。決まりの見本であり、本番には使わない（再起動で消える）。`now` はミリ秒の時計 */
+/** メモリ上の台帳。決まりの見本であり、本番には使わない（再起動で消える）。`now` はミリ秒の時計 */
 export function createMemoryAppTokenStore(opts: { now?: () => number } = {}): MemoryAppTokenStore {
   const now = opts.now ?? Date.now;
   const people = new Map<string, boolean>();

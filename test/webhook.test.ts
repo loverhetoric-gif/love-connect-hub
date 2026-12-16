@@ -62,7 +62,7 @@ test("hmac-sha256：GitHub の公開の例（X-Hub-Signature-256）で通る", a
   assert.deepEqual(await verify("hmac-sha256", {}, secret, {}, "Hello, World!", 0), { ok: false, code: "NO_SIGNATURE" });
 });
 
-test("受け口：/lch/v1/hook/<プラグ名> で署名を確かめ、宣言した形式のエンベロープ（本文なし・len と h）で渡す", async () => {
+test("受信エンドポイント：/lch/v1/hook/<プラグ名> で署名を確かめ、宣言した形式のエンベロープ（本文なし・len と h）で渡す", async () => {
   const table = buildPlugTable([
     {
       hub: "pleats",

@@ -9,7 +9,7 @@ import { parseKeyRef } from "./keys.ts";
 import { type LaneName, isLane } from "./lanes.ts";
 import { type AuthConfig, type AuthRegistry, DEFAULT_AUTH_TYPES, type KeyKind, legacyAuth } from "./plug-auth.ts";
 
-/** Webhook の受け口のパスの頭。受け口は /lch/v1/hook/<プラグ名> */
+/** Webhook の受信エンドポイントのパスの頭。受信エンドポイントは /lch/v1/hook/<プラグ名> */
 export const HOOK_PATH_PREFIX = "/lch/v1/hook/";
 
 /** Webhook の署名の確かめ方の指定 */
@@ -44,7 +44,7 @@ export interface PlugDecl {
   attempts?: number;
   /** 相手から受ける Webhook */
   webhook?: { f: string; path: string; verify: VerifyConfig };
-  /** 中継口（中身を書き換えられない道具のため。第25章） */
+  /** 中継エンドポイント（中身を書き換えられない道具のため。第25章） */
   relay?: { type: "https" } | { type: "tcp"; to: string };
   /** API キーの期限（分かる時だけ。YYYY-MM-DD） */
   expires?: string;
@@ -79,7 +79,7 @@ export interface PlugRoute {
 export interface PlugTable {
   /** 送る形式 → プラグ */
   readonly routes: ReadonlyMap<string, PlugRoute>;
-  /** Webhook の受け口のパス → プラグ */
+  /** Webhook の受信エンドポイントのパス → プラグ */
   readonly hooks: ReadonlyMap<string, PlugRoute>;
   /** 送る形式と Webhook の形式の許可リスト（checkEnvelope に渡す） */
   readonly formats: NonNullable<CheckOptions["formats"]>;
@@ -181,7 +181,7 @@ function readPlug(hub: string, name: string, raw: PlugDecl | string, opts: Requi
   if (!NAME_RE.test(name)) bad("BAD_DECLARATION", "プラグの名前は小文字の英数字・_・- です（32 文字まで）");
   if (d.id !== undefined && (typeof d.id !== "string" || !PLUG_ID_RE.test(d.id))) bad("BAD_DECLARATION", "id の形が正しくありません");
 
-  // 形式：api.<ハブ>.… か ai.<ハブ>.…（中継口は api だけ）
+  // 形式：api.<ハブ>.… か ai.<ハブ>.…（中継エンドポイントは api だけ）
   const f = d.f;
   const lane = typeof f === "string" ? f.split(".")[0] : undefined;
   if (typeof f !== "string" || !FORMAT_RE.test(f) || (lane !== "api" && lane !== "ai") || f.split(".")[1] !== hub) {
@@ -252,7 +252,7 @@ function readPlug(hub: string, name: string, raw: PlugDecl | string, opts: Requi
     if (typeof w?.f !== "string" || !FORMAT_RE.test(w.f) || (wl !== "event" && wl !== "api") || w.f.split(".")[1] !== hub) {
       bad("BAD_DECLARATION", `Webhook の形式は event.${hub}.… か api.${hub}.… です`);
     }
-    if (w?.path !== `${HOOK_PATH_PREFIX}${name}`) bad("BAD_HOOK_PATH", `Webhook の受け口のパスは ${HOOK_PATH_PREFIX}${name} です`);
+    if (w?.path !== `${HOOK_PATH_PREFIX}${name}`) bad("BAD_HOOK_PATH", `Webhook の受信エンドポイントのパスは ${HOOK_PATH_PREFIX}${name} です`);
     const v = w?.verify;
     if (!v || typeof v.type !== "string" || !opts.verifyTypes.has(v.type)) {
       bad("UNKNOWN_VERIFY", `署名の型が一覧にありません：${String(v?.type ?? "").slice(0, 40)}`);
@@ -271,12 +271,12 @@ function readPlug(hub: string, name: string, raw: PlugDecl | string, opts: Requi
     if (w && v) webhook = Object.freeze({ f: w.f, path: w.path, verify: Object.freeze({ ...v }) });
   }
 
-  // 中継口
+  // 中継エンドポイント
   let relay: PlugRoute["relay"];
   if (d.relay !== undefined) {
     const r = d.relay;
-    if (lane !== "api") bad("BAD_DECLARATION", "中継口のプラグの形式は api です");
-    if (type && type.name !== "none") bad("BAD_DECLARATION", "中継口は中身を暗号のまま通すので、認証の型は none です");
+    if (lane !== "api") bad("BAD_DECLARATION", "中継エンドポイントのプラグの形式は api です");
+    if (type && type.name !== "none") bad("BAD_DECLARATION", "中継エンドポイントは中身を暗号のまま通すので、認証の型は none です");
     if (r?.type === "https") relay = Object.freeze({ type: "https" as const });
     else if (r?.type === "tcp") {
       const m = typeof r.to === "string" ? /^([a-z0-9.-]+):(\d{1,5})$/.exec(r.to.toLowerCase()) : null;
@@ -284,7 +284,7 @@ function readPlug(hub: string, name: string, raw: PlugDecl | string, opts: Requi
       if (!m || port < 1 || port > 65535) bad("BAD_DECLARATION", "Web 以外の中継の宛先（to）は ホスト名:番号 です");
       else if (m[1]!.startsWith("*") || !hosts.includes(m[1]!)) bad("BAD_DECLARATION", "中継の宛先のホスト名は hosts に書いた物（完全一致）です");
       relay = Object.freeze({ type: "tcp" as const, to: String(r.to).toLowerCase() });
-    } else bad("BAD_DECLARATION", "中継口の型は https か tcp です");
+    } else bad("BAD_DECLARATION", "中継エンドポイントの型は https か tcp です");
   }
 
   if (problems.length > 0 || !auth || lane === undefined || !isLane(lane)) return { problems };
@@ -362,7 +362,7 @@ function build(hubs: readonly HubPlugs[], opts: PlugCheckOptions): Built {
       addFormat(route.f);
       if (route.webhook) {
         if (hooks.has(route.webhook.path)) {
-          problems.push({ code: "HOOK_PATH_OVERLAP", hub: h.hub, plug: name, message: `Webhook の受け口 ${route.webhook.path} が重なっています` });
+          problems.push({ code: "HOOK_PATH_OVERLAP", hub: h.hub, plug: name, message: `Webhook の受信エンドポイント ${route.webhook.path} が重なっています` });
         } else hooks.set(route.webhook.path, route);
         if (routes.has(route.webhook.f) || [...hooks.values()].some((x) => x !== route && x.webhook?.f === route.webhook!.f)) {
           problems.push({ code: "FORMAT_OVERLAP", hub: h.hub, plug: name, message: `形式 ${route.webhook.f} が重なっています` });
@@ -393,7 +393,7 @@ function dedupeProblems(ps: PlugProblem[]): PlugProblem[] {
 /**
  * 配る前の検査（Rhetoric Studio が配布の前に呼ぶ）。問題をすべて並べて返す。空なら配ってよい。
  * 形式の重なり・宛先の重なり・プラグの名前の重なり・認証の型と署名の型があるか・https か・
- * API キーの置き場所が書かれているか・Webhook の受け口のパスが正しく重ならないか、を見る。
+ * API キーの置き場所が書かれているか・Webhook の受信エンドポイントのパスが正しく重ならないか、を見る。
  */
 export function checkPlugs(hubs: readonly HubPlugs[], opts: PlugCheckOptions = {}): PlugProblem[] {
   return build(hubs, opts).problems;

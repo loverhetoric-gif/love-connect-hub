@@ -1,4 +1,4 @@
-// 招待の受け取り用の印（scope invite_accept）と email_sha256 クレーム。規格書 第18章（版 2.5.21）
+// 招待の受け取り用のスコープ（invite_accept）と email_sha256 クレーム。規格書 第18章（Version 2.5.21）
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -56,7 +56,7 @@ async function redeem(server: ReturnType<typeof createAppTokenServer>, client: A
   return (await res.json()) as { access_token: string; refresh_token: string };
 }
 
-test("印：ログイン済みでも必ずログインを通す。戻ったら Google が確かめたメールの SHA-256 をクレームに足す（交換の時だけ）", async () => {
+test("スコープ：ログイン済みでも必ずログインを通す。戻ったら Google が確かめたメールの SHA-256 をクレームに足す（交換の時だけ）", async () => {
   const r = await rig(SHA);
   const v = verifierOf();
   const first = await r.server.authorize(new Request(await url(v, INVITE_APP, { scope: "invite_accept" })));
@@ -76,7 +76,7 @@ test("印：ログイン済みでも必ずログインを通す。戻ったら G
   assert.equal(claimsOf(((await rf.json()) as { access_token: string }).access_token).email_sha256, undefined);
 });
 
-test("印：Google がメールを確かめていない（emailSha256 なし）時は、クレームを足さない", async () => {
+test("スコープ：Google がメールを確かめていない（emailSha256 なし）時は、クレームを足さない", async () => {
   const r = await rig(null);
   const v = verifierOf();
   await r.server.authorize(new Request(await url(v, INVITE_APP, { scope: "invite_accept" })));
@@ -85,7 +85,7 @@ test("印：Google がメールを確かめていない（emailSha256 なし）�
   assert.equal(claimsOf((await redeem(r.server, INVITE_APP, code, v)).access_token).email_sha256, undefined);
 });
 
-test("印の無い要求：今までどおり（ログイン済みなら素通り・クレームなし）。形の違う SHA は捨てる", async () => {
+test("スコープの無い要求：今までどおり（ログイン済みなら素通り・クレームなし）。形の違う SHA は捨てる", async () => {
   const r = await rig("not-a-sha");
   const v = verifierOf();
   const res = await r.server.authorize(new Request(await url(v, INVITE_APP)));
@@ -95,7 +95,7 @@ test("印の無い要求：今までどおり（ログイン済みなら素通�
   assert.equal(claimsOf((await redeem(r.server, INVITE_APP, code, v)).access_token).email_sha256, undefined);
 });
 
-test("印：許していないアプリ・知らない scope は invalid_scope（戻り先へ。state・iss つき）", async () => {
+test("スコープ：許していないアプリ・知らない scope は invalid_scope（戻り先へ。state・iss つき）", async () => {
   const r = await rig(SHA);
   for (const [client, scope] of [[PLAIN_APP, "invite_accept"], [INVITE_APP, "openid"]] as const) {
     const res = await r.server.authorize(new Request(await url(verifierOf(), client, { scope })));
