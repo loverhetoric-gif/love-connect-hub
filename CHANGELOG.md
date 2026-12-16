@@ -2,6 +2,19 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.6.0（2026-12-16）
+
+- 対象のレーン：API（`api`）・AI（`ai`）・イベント（`event`）
+- 規格書 第25章「外部のクラウドサービスへの出口（共通の土台とプラグ）」を足した（設計書「HUB. 以外の接続を断る」の決める点19・2026-12-16 の決定のうち、HUB. 本体の部分）。外部のクラウドサービスは、サービスごとに送り口を作らず、共通の土台＋サービスごとのプラグの宣言でつなぐ。
+  - 出口の共通の土台 `createOutbound`：送る前に `NOT_DECLARED`・`HUB_OFF`・`BAD_URL`・`HOST_NOT_ALLOWED`（https・宣言のホスト・パスの頭）・`BAD_ENVELOPE`・`NO_KEY` の順で確かめる。送るたびに封筒（ホスト＋パスと方法だけ）を作って記録する。送り手が付けてきた認証の見出しは捨てる。やり直しは `attempts` とレーンの締め切りまで、`Retry-After`（秒・HTTP の日付）を守る。送り先の回しにはついて行かない。
+  - 届かなかった物の台帳（差し込み式 `OutboundLedger`・暗号化は必須）と、API キーを入れ直した後の送り直し `resend`・`resendAll`。
+  - 認証の型の一覧（`plug-auth.ts`）：`none`・`header`・`bearer`・`basic`・`google-sa`・`jwt-es256`・`vapid`・`oauth-refresh`。今の N.S Connection の `external` の宣言（`header:名前`・`google:範囲`・`apns`・`vapid`）は、そのまま読む。一覧に無い型は宣言を組む時に落とす。
+  - Webhook の受け口 `createWebhookHandler`（`/lch/v1/hook/<プラグ名>`）と署名の型 `hmac-sha256`（GitHub など）・`svix`（Resend など）。Apple の Webhook の署名は公開の説明で確かめられず未確認のため、型を作らない。
+  - 中継口 `openRelay`（`love-connect-hub/relay`。Node.js 専用）：https の中継（CONNECT を宣言のホスト名にだけ）と Web 以外の中継（宣言のホスト名と番号にだけ）。つなぐたびに封筒を 1 通記録する。
+  - 配る前の検査 `checkPlugs`：形式・宛先・名前の重なり、認証の型と署名の型、https、API キーの置き場所、Webhook の受け口のパスを見て、問題をすべて返す。
+- 第20章：外部のクラウドサービスの API キーは、プラグの宣言に `env:名前` で書き、値は HeavyWorker が書き込む、と改めた（前は `ut:` を先に考えるとしていた。今の `ut:` の物はそのまま使ってよい）。iPhone・Android・Mac のアプリには外部サービスの API キーを置かない、を足した。
+- `http.ts`：本文をバイト列のまま上限まで読む `readLimitedBytes` を足した（`readLimited` はこれを使う。動きは同じ）。
+
 ## 2.5.22（2026-12-16）
 
 - 対象のレーン：（api）
