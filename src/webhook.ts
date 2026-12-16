@@ -1,5 +1,5 @@
-// Webhook の受け口（外部のクラウドサービスから受ける）。規格書 第25章。
-// 受け口のパスは /lch/v1/hook/<プラグ名>。相手の署名を「署名の型」の一覧で、生のバイト列のまま確かめてから、
+// Webhook の受信エンドポイント（外部のクラウドサービスから受ける）。規格書 第25章。
+// 受信エンドポイントのパスは /lch/v1/hook/<プラグ名>。相手の署名を「署名の型」の一覧で、生のバイト列のまま確かめてから、
 // 宣言した形式のエンベロープとして受ける。エンベロープには本文を入れず、大きさとハッシュ（len・h）だけを入れる。
 // 署名の比べ方は Web Crypto の HMAC の verify（かかる時間が中身で変わらない）。
 
@@ -203,7 +203,7 @@ function reply(code: WebhookCode | null, status = 202, extra: Record<string, unk
   return new Response(JSON.stringify(body), { status: code ? STATUS[code] : status, headers: SECURITY_HEADERS });
 }
 
-/** Webhook の受け口。パスが /lch/v1/hook/ で始まらない要求は NOT_FOUND を返す（ほかの受け口へ回すのは呼ぶ側） */
+/** Webhook の受信エンドポイント。パスが /lch/v1/hook/ で始まらない要求は NOT_FOUND を返す（ほかの受信エンドポイントへ回すのは呼ぶ側） */
 export function createWebhookHandler(opts: WebhookHandlerOptions): (req: Request) => Promise<Response> {
   const types = opts.verifyTypes ?? DEFAULT_VERIFY_TYPES;
   const max = opts.maxBytes ?? 1024 * 1024;

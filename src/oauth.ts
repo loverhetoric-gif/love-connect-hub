@@ -65,7 +65,7 @@ export interface AppClient {
 
 /**
  * 認可の要求に付けられる scope（規格書 第18章）。決まった名前だけ。
- * invite_accept＝招待の受け取り用の印。今のログイン状態で素通りさせず、必ずログイン（Google）を通し、
+ * invite_accept＝招待の受け取り用のスコープ。今のログイン状態で素通りさせず、必ずログイン（Google）を通し、
  * Google が確かめたメール（email_verified）があれば、その回のアクセストークンにだけ email_sha256 クレームを足す。
  */
 export const APP_SCOPES = Object.freeze({ INVITE_ACCEPT: "invite_accept" });
@@ -268,7 +268,7 @@ export function createAppTokenServer(opts: AppTokenServerOptions): AppTokenServe
     if (scope !== null && !(client.scopes ?? []).includes(scope)) return back({ error: "invalid_scope" }, "denied");
     const inviteAccept = scope === APP_SCOPES.INVITE_ACCEPT;
     const flow: AuthorizeFlow = { client: client.id, redirect: redirectUri, challenge: p.challenge as string, state: p.state, ...(scope !== null ? { scope } : {}) };
-    // 招待の受け取り用の印：今のログイン状態で素通りさせず、必ずログインを通す（その回に Google が確かめたメールだけを使うため）
+    // 招待の受け取り用のスコープ：今のログイン状態で素通りさせず、必ずログインを通す（その回に Google が確かめたメールだけを使うため）
     const got0 = await hooks.person(request, { forceLogin: !resume && (q.get("prompt") === "login" || inviteAccept), scope });
     const person = typeof got0 === "string" ? got0 : got0 ? got0.person : null;
     const emailSha256 = inviteAccept && got0 && typeof got0 === "object" && typeof got0.emailSha256 === "string" && SHA256_HEX_RE.test(got0.emailSha256) ? got0.emailSha256 : undefined;
@@ -306,7 +306,7 @@ export function createAppTokenServer(opts: AppTokenServerOptions): AppTokenServe
   }
 
   async function mint(client: AppClient, person: string, grant: string, nowSec: number, emailSha256?: string): Promise<string> {
-    // email_sha256 は、招待の受け取り用の印のログインの認可コードの交換の時だけ（リフレッシュでは付けない）
+    // email_sha256 は、招待の受け取り用のスコープのログインの認可コードの交換の時だけ（リフレッシュでは付けない）
     return signJwt(opts.signingKey, { iss: issuer, sub: person, aud: client.aud, exp: nowSec + access!, iat: nowSec, jti: randomToken(12), client_id: client.id, gid: grant, ...(emailSha256 ? { email_sha256: emailSha256 } : {}) });
   }
 

@@ -1,4 +1,4 @@
-// 中継口（実行機の上で、作業の間だけ開く中継役）。規格書 第25章。
+// 中継エンドポイント（実行機の上で、作業の間だけ開く中継役）。規格書 第25章。
 // 中身を書き換えられない道具（Apple の送る道具・データベースの書き出しの道具 pg_dump など）を、
 // 宣言したホスト名（と番号）にだけつなぐ。中身は暗号のまま通し、読まない・書き換えない。
 // つなぐたびにエンベロープを 1 通作って記録する（どのプラグ・どこへ・いつからいつまで・送った量と受けた量）。
@@ -60,12 +60,12 @@ export interface Relay {
 
 const HEAD_MAX = 8192;
 
-/** 中継口を開く。宣言に無い宛先は断る（NOT_DECLARED） */
+/** 中継エンドポイントを開く。宣言に無い宛先は断る（NOT_DECLARED） */
 export async function openRelay(opts: RelayOptions): Promise<Relay> {
   const now = opts.now ?? Date.now;
   const routes: PlugRoute[] = opts.plugs.map((f) => {
     const r = opts.table.routes.get(f);
-    if (!r?.relay) throw new Error(`中継口の宣言がありません：${f.slice(0, 80)}`);
+    if (!r?.relay) throw new Error(`中継エンドポイントの宣言がありません：${f.slice(0, 80)}`);
     return r;
   });
   if (routes.length === 0) throw new Error("中継するプラグがありません");

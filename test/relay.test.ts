@@ -122,7 +122,7 @@ test("Web 以外の中継：宣言したホスト名と番号にだけつなぎ�
   await assert.rejects(openRelay({ table, plugs: ["api.upbeater.apple.upload", "api.upbeater.db.dump"], co: "c1" }));
 });
 
-test("中継口の宣言：認証の型は none・tcp の宛先は hosts の物だけ", () => {
+test("中継エンドポイントの宣言：認証の型は none・tcp の宛先は hosts の物だけ", () => {
   assert.throws(() => buildPlugTable([{ hub: "aa", plugs: { x: { f: "api.aa.x", hosts: ["a.example.com"], relay: { type: "tcp", to: "b.example.com:5432" } } } }]));
   assert.throws(() => buildPlugTable([{ hub: "aa", plugs: { x: { f: "api.aa.x", hosts: ["a.example.com"], auth: { type: "bearer" }, key: "env:K", relay: { type: "https" } } } }]));
 });
