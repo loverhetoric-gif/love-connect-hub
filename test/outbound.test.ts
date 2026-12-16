@@ -160,8 +160,8 @@ test("断る順：NOT_DECLARED → HUB_OFF → BAD_URL → HOST_NOT_ALLOWED → 
   assert.equal(await code("api.pleats.mail.send", "https://api.resend.com/emails"), "SENT");
   assert.equal(r.seen.length, 1);
   await assert.rejects(out.send("api.pleats.mail.send", { url: "https://api.resend.com/emails/1", method: "GET", body: "x" }), { code: "BAD_URL" });
-  assert.equal(out.allowed("api.pleats.push.web").ok, false);
-  assert.equal(out.allowed("api.pleats.mail.send").ok, true);
+  assert.equal((await out.allowed("api.pleats.push.web")).ok, false);
+  assert.equal((await out.allowed("api.pleats.mail.send")).ok, true);
 });
 
 test("封筒はホスト＋パスと方法だけ。送り手の認証の見出しは捨て、API キーは認証の型だけが付ける", async () => {

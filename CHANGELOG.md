@@ -2,6 +2,18 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.7.0（2026-12-16）
+
+- 対象のレーン：API（`api`）・AI（`ai`）
+- 規格書 第25章：プラグに HeavyWorker の保管庫と WEB のログイン情報を足した（設計書「HUB. 以外の接続を断る」の 2026-12-16 18:21〜18:24 の追加分）。
+  - 置き場所 `vault:名前`：保管庫を持つ HeavyWorker（`heavyworker`）のプラグだけが使える。ほかのハブのプラグに書いたら、配る前の検査 `checkPlugs` が `VAULT_NOT_ALLOWED` で断る。土台は、HeavyWorker が渡す保管庫の読み方（`vault`）で読む。
+  - `keyKind`（任意。既定 `apikey`）：`login` は HeavyWorker の kind: login（ログイン画面のアドレス・ID・パスワード・会社コードなどを 1 件にまとめた値）。置き場所の書き方は `env:名前`・`vault:名前` のまま。読めるのは `basic`（ID とパスワード）と `form-login` だけ。
+  - 認証の型 `form-login`（9 種目）：`login: { url, fields, session: 'cookie' | 'token' }`。土台がログイン画面へ送り、受け取ったセッションを付けて呼ぶ。セッションは動いている間の記憶にだけ置く。断られたら 1 回だけログインし直し、それでも断られたら（ログイン自体を断られた時も）そのプラグだけ止め、台帳に「ログイン失敗」と残して `onNotice` で知らせる（呼ぶ側が `event.<ハブ>.notice` で送る）。止めたプラグは `resume` まで送らない（`LOGIN_STOPPED`）。止めた印の置き場所は差し込み式（`stops`）。検査は、`keyKind: 'login'` と一緒か・`login.url` が https で `hosts` に入っているかを見る。
+  - `secretBody`（任意）：各アプリの秘密欄へ書き込むプラグの印。土台はこの印のプラグの本文と見出しを台帳に残さず、送り直しは呼ぶ側が保管庫から作り直した本文（`refill`）でだけ行う（無ければ `NO_BODY` で送らない）。
+  - `allowed` は、保管庫の読み方と止めた印を確かめるため、待つ形（Promise）にした。
+- 規格書 第19章：`api.heavyworker.key.has`（Rhetoric Studio が、HeavyWorker に API キー・ログイン情報が預けてあるかを名前だけで問う。値は返さない）と、`api.rhetoricstudio.plug.host.add`（HeavyWorker で本人が承認した宛先を、Rhetoric Studio のプラグの宛先に 1 行足す。Rhetoric Studio #41 の受け口と同じ形）を足した。
+- 規格書 第20章：ログイン情報も同じ置き場所の書き方で、HeavyWorker 自身のプラグだけ `vault:名前` で読む、を足した。
+
 ## 2.6.0（2026-12-16）
 
 - 対象のレーン：API（`api`）・AI（`ai`）・イベント（`event`）

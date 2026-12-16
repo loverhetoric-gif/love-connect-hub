@@ -32,8 +32,8 @@ function ctx(type: string, cfg: AuthConfig, secret: string, over: { fetch?: (r: 
   });
 }
 
-test("最初の 8 種が一覧にある", () => {
-  assert.deepEqual([...DEFAULT_AUTH_TYPES.keys()], ["none", "header", "bearer", "basic", "google-sa", "jwt-es256", "vapid", "oauth-refresh"]);
+test("9 種が一覧にある（最初の 8 種と form-login）", () => {
+  assert.deepEqual([...DEFAULT_AUTH_TYPES.keys()], ["none", "header", "bearer", "basic", "google-sa", "jwt-es256", "vapid", "oauth-refresh", "form-login"]);
 });
 
 test("none・header・bearer・basic", async () => {

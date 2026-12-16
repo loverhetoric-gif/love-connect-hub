@@ -4,17 +4,19 @@
 // 送るたびに封筒を 1 通作って記録する。封筒の中身はホスト＋パスと方法だけ（API キーの値・本文・問い合わせ文字列は入れない）。
 // 送り手が自分で付けてきた認証の見出しは捨て、API キーの値は認証の型の部品だけが触る。
 // 届かなかった物は台帳に残し（暗号化して）、API キーを入れ直した後などに台帳から送り直せる。
+// 秘密欄へ書き込むプラグ（secretBody）は、本文を台帳に残さない。送り直す時は、呼ぶ側が保管庫から本文を作り直す（refill）。
+// ログインで使うプラグ（form-login）は、断られたら 1 回だけログインし直し、それでも断られたらそのプラグだけ止めて知らせる。
 
 import { withRetry } from "./api.ts";
 import { type Envelope, checkEnvelope, redact } from "./envelope.ts";
 import { openBodyText, sealBody } from "./crypto.ts";
-import { parseKeyRef, type SecretReader } from "./keys.ts";
+import type { SecretReader } from "./keys.ts";
 import { LANES } from "./lanes.ts";
-import { AuthError, type AuthRegistry, createTokenCache, DEFAULT_AUTH_TYPES } from "./plug-auth.ts";
-import { hostAllowed, pathAllowed, type PlugRoute, type PlugTable } from "./plug.ts";
+import { type AuthContext, AuthError, type AuthRegistry, createTokenCache, DEFAULT_AUTH_TYPES } from "./plug-auth.ts";
+import { hostAllowed, parsePlugKey, pathAllowed, type PlugRoute, type PlugTable } from "./plug.ts";
 import { createSender } from "./sender.ts";
 
-export type OutboundCode = "NOT_DECLARED" | "HUB_OFF" | "BAD_URL" | "HOST_NOT_ALLOWED" | "NO_KEY" | "BAD_ENVELOPE";
+export type OutboundCode = "NOT_DECLARED" | "HUB_OFF" | "BAD_URL" | "HOST_NOT_ALLOWED" | "NO_KEY" | "BAD_ENVELOPE" | "LOGIN_STOPPED";
 
 /** 送る前に断った。文に API キーの値は入らない */
 export class OutboundRefused extends Error {
@@ -37,6 +39,8 @@ export interface OutboundRequest {
   body?: string | Uint8Array;
   /** 作業 ID（第22章）。付けると封筒に入る */
   tk?: string;
+  /** 秘密欄の名前（secretBody のプラグだけ。本文の代わりに台帳に残し、送り直す時に refill へ渡す） */
+  secretName?: string;
 }
 
 export interface OutboundResult {
@@ -90,6 +94,61 @@ export interface LedgerItem {
   /** 会社 ID（暗号文を結び付ける） */
   co: string;
   sealed: string;
+  /** 本文を残していない（secretBody のプラグ）。送り直しには refill が要る */
+  bodyless?: true;
+}
+
+/** ログインに失敗して止めたプラグの印 */
+export interface PlugStop {
+  at: number;
+  code: "LOGIN_FAILED";
+  f: string;
+}
+
+/** 止めたプラグの置き場所（名前は <ハブ>.<プラグ名>）。Workers のように動く場所が何個もある時は、KV などの共有の場所を渡す */
+export interface PlugStopStore {
+  get(plug: string): Promise<PlugStop | undefined>;
+  put(plug: string, stop: PlugStop): Promise<void>;
+  delete(plug: string): Promise<void>;
+}
+
+/** 試験用・開発用の止めた印の置き場所 */
+export function createMemoryStops(): PlugStopStore {
+  const m = new Map<string, PlugStop>();
+  return {
+    async get(k) {
+      const x = m.get(k);
+      return x ? { ...x } : undefined;
+    },
+    async put(k, s) {
+      m.set(k, { ...s });
+    },
+    async delete(k) {
+      m.delete(k);
+    },
+  };
+}
+
+/** 土台からの知らせ。呼ぶ側は notice を本文にして event.<hub>.notice で送る（第19章） */
+export interface OutboundNotice {
+  hub: string;
+  plug: string;
+  plugId?: string;
+  f: string;
+  code: "LOGIN_FAILED";
+  at: number;
+  /** event.<hub>.notice の本文（値・ID・パスワードは入れない） */
+  notice: { level: "error"; summary: string };
+}
+
+/** secretBody の 1 件を送り直す時に、呼ぶ側へ渡す物（本文は入っていない） */
+export interface RefillInfo {
+  id: string;
+  hub: string;
+  f: string;
+  url: string;
+  method: string;
+  secretName?: string;
 }
 
 /** 台帳の置き場所。アプリごとに KV・ファイルなどを渡す（差し込み式） */
@@ -125,8 +184,16 @@ export interface OutboundOptions {
   table: PlugTable;
   /** 会社 ID */
   co: string;
-  /** シークレットの読み方（Cloudflare Workers なら env[名前]） */
+  /** シークレットの読み方（env:名前。Cloudflare Workers なら env[名前]） */
   read: SecretReader;
+  /** 保管庫の読み方（vault:名前。保管庫を持つ HeavyWorker だけが渡す）。無ければ vault: のプラグは NO_KEY */
+  vault?: (name: string) => Promise<string | undefined> | string | undefined;
+  /** ログインに失敗して止めたプラグの置き場所（既定はこの部品の中だけ） */
+  stops?: PlugStopStore;
+  /** 土台からの知らせ（ログインの失敗で止めた時） */
+  onNotice?: (n: OutboundNotice) => void;
+  /** secretBody の 1 件を送り直す時に、本文（と見出し）を作り直す。無い・undefined を返した時は送らずに台帳に残す */
+  refill?: (x: RefillInfo) => Promise<{ body: string | Uint8Array; headers?: Record<string, string> } | undefined>;
   now: () => number;
   /** 止めているハブ（会社ごと） */
   off?: Iterable<string> | ((hub: string) => boolean);
@@ -147,12 +214,14 @@ export interface OutboundOptions {
 export interface Outbound {
   /** 形式 f のプラグで送る。送る前に断ったときは OutboundRefused を投げる。HTTP の失敗は投げずに ok:false で返す */
   send(f: string, req: OutboundRequest): Promise<OutboundResult>;
-  /** 台帳の 1 件を送り直す。確かめ（宣言・ハブ・宛先・API キー）は全部やり直す。届けば台帳から消す */
-  resend(id: string): Promise<OutboundResult | { ok: false; id: string; code: OutboundCode | "NOT_FOUND" }>;
+  /** 台帳の 1 件を送り直す。確かめ（宣言・ハブ・宛先・API キー）は全部やり直す。届けば台帳から消す。本文を残していない物は refill が要る（無ければ NO_BODY） */
+  resend(id: string): Promise<OutboundResult | { ok: false; id: string; code: OutboundCode | "NOT_FOUND" | "NO_BODY" }>;
   /** 台帳の全部（notBefore を過ぎた物）を古い順に送り直す */
   resendAll(filter?: { hub?: string; f?: string }): Promise<{ sent: number; failed: number }>;
-  /** 宛先の表で形式が送れるか（API キーの有無まで）。送らずに確かめる */
-  allowed(f: string): { ok: true; route: PlugRoute } | { ok: false; code: OutboundCode };
+  /** 宛先の表で形式が送れるか（API キーの有無・ログインの失敗で止めていないかまで）。送らずに確かめる */
+  allowed(f: string): Promise<{ ok: true; route: PlugRoute } | { ok: false; code: OutboundCode }>;
+  /** ログインの失敗で止めたプラグを動かし直す（ログイン情報を入れ直した後に呼ぶ）。名前は <ハブ>.<プラグ名> */
+  resume(plug: string): Promise<void>;
 }
 
 /** 送り手が付けてきても必ず捨てる見出し（認証の見出しと、宛先・長さをずらせる見出し） */
@@ -193,7 +262,11 @@ interface Stored {
   headers: [string, string][];
   body?: { t: string } | { b64: string };
   tk?: string;
+  /** secretBody のプラグの秘密欄の名前（本文と見出しは残さない） */
+  secretName?: string;
 }
+
+const plugKey = (route: PlugRoute) => `${route.hub}.${route.name}`;
 
 export function createOutbound(opts: OutboundOptions): Outbound {
   if (opts.ledger && !opts.ledgerKey) throw new Error("台帳を使うときは、中身を暗号化するキー（ledgerKey）も渡してください");
@@ -201,6 +274,7 @@ export function createOutbound(opts: OutboundOptions): Outbound {
   const authTypes = opts.authTypes ?? DEFAULT_AUTH_TYPES;
   const doFetch = opts.fetch ?? ((r: Request) => fetch(r));
   const cache = createTokenCache();
+  const stops = opts.stops ?? createMemoryStops();
   const off = opts.off;
   const offSet = typeof off === "function" ? undefined : new Set(Array.from(off ?? []).filter((x) => x !== ""));
   const isOff = (hub: string) => (typeof off === "function" ? off(hub) : offSet!.has(hub));
@@ -219,11 +293,27 @@ export function createOutbound(opts: OutboundOptions): Outbound {
     return { ok: true, route };
   }
 
-  function secretOf(route: PlugRoute): string | undefined {
+  async function secretOf(route: PlugRoute): Promise<string | undefined> {
     if (route.key === null) return "";
-    const v = opts.read(parseKeyRef(route.key).name);
+    const k = parsePlugKey(route.key);
+    if (!k) return undefined;
+    let v: string | undefined;
+    if (k.store === "env") v = opts.read(k.name);
+    else if (opts.vault) {
+      try {
+        v = await opts.vault(k.name);
+      } catch {
+        v = undefined;
+      }
+    }
     const s = typeof v === "string" ? v.trim() : "";
     return s === "" ? undefined : s;
+  }
+
+  /** ログインし直しの型のプラグを、ログインの失敗で止めているか */
+  async function isStopped(route: PlugRoute): Promise<boolean> {
+    if (authTypes.get(route.auth.type)?.onRefused !== "relogin") return false;
+    return (await stops.get(plugKey(route))) !== undefined;
   }
 
   async function seal(id: string, s: Stored): Promise<string> {
@@ -243,6 +333,7 @@ export function createOutbound(opts: OutboundOptions): Outbound {
       co,
       sealed: prev?.sealed ?? (await seal(id, s)),
       ...(notBefore !== undefined ? { notBefore } : {}),
+      ...((prev?.bodyless ?? route.secretBody) ? { bodyless: true as const } : {}),
     };
     await opts.ledger.put(item);
     return id;
@@ -296,32 +387,49 @@ export function createOutbound(opts: OutboundOptions): Outbound {
     const headers = new Headers(req.headers);
     for (const h of ALWAYS_DROP) headers.delete(h);
     headers.delete(type.headerName(route.auth));
-    const stored: Stored = {
-      url: u.toString(),
-      method,
-      headers: headerList(headers),
-      ...(req.body === undefined ? {} : typeof req.body === "string" ? { body: { t: req.body } } : { body: { b64: toB64(req.body) } }),
-      ...(req.tk !== undefined ? { tk: req.tk } : {}),
-    };
+    // 秘密欄へ書き込むプラグは、本文と見出しを台帳に残さない（書き込み先と秘密欄の名前だけ）
+    const stored: Stored = route.secretBody
+      ? {
+          url: u.toString(),
+          method,
+          headers: [],
+          ...(req.tk !== undefined ? { tk: req.tk } : {}),
+          ...(typeof req.secretName === "string" && req.secretName !== "" ? { secretName: req.secretName.slice(0, 256) } : {}),
+        }
+      : {
+          url: u.toString(),
+          method,
+          headers: headerList(headers),
+          ...(req.body === undefined ? {} : typeof req.body === "string" ? { body: { t: req.body } } : { body: { b64: toB64(req.body) } }),
+          ...(req.tk !== undefined ? { tk: req.tk } : {}),
+        };
 
     // API キー：値は認証の型の部品だけが触る
-    const secret = secretOf(route);
+    const secret = await secretOf(route);
     if (secret === undefined) {
       const ledgered = await toLedger(prev, ledgerId, route, stored, env.at, 0, "NO_KEY");
       refuse(f, "NO_KEY", route, env, { ...retryOf, ...(ledgered ? { ledgered } : {}) });
     }
+    // ログインの失敗で止めたプラグは送らない（ログイン情報を入れ直して resume するまで。アカウントの締め出しを避ける）
+    if (await isStopped(route)) {
+      const ledgered = await toLedger(prev, ledgerId, route, stored, env.at, 0, "LOGIN_STOPPED");
+      refuse(f, "LOGIN_STOPPED", route, env, { ...retryOf, ...(ledgered ? { ledgered } : {}) });
+    }
 
     const dl = LANES[route.lane].deadlineMs;
+    const ctx: AuthContext = { secret, keyKind: route.keyKind, cfg: route.auth, url: u, now: opts.now, fetch: doFetch, cache };
     let last: Response | null = null;
     let retryAfter: number | undefined;
     let authFailed = false;
-    const res = await withRetry(
+    let loginFailed = false;
+    const attemptAll = () => withRetry(
       async () => {
         let add: Record<string, string>;
         try {
-          add = await type.headers({ secret, cfg: route.auth, url: u, now: opts.now, fetch: doFetch, cache });
+          add = await type.headers(ctx);
         } catch (e) {
           authFailed = true;
+          if (e instanceof AuthError && e.code === "LOGIN_FAILED") loginFailed = true;
           // 一時トークンを取りに行って相手が一時的に断った時だけやり直す
           if (e instanceof AuthError && e.code === "TOKEN_FAILED") return { status: e.status === 0 ? 0 : e.status >= 500 || e.status === 429 ? e.status : 401 };
           return { status: 401 };
@@ -346,39 +454,80 @@ export function createOutbound(opts: OutboundOptions): Outbound {
       },
     );
 
+    let res = await attemptAll();
+    let attempts = res.attempts;
+    // 相手に断られた（401・403。ログイン自体を断られた時は除く）
+    const refusedByApi = () => !res.ok && !authFailed && (res.status === 401 || res.status === 403);
+    const relogin = type.onRefused === "relogin";
+    let relogged = false;
+    if (relogin && refusedByApi()) {
+      // 1 回だけログインし直す（やり直しの回数の外で 1 回だけ）
+      relogged = true;
+      await type.forget?.(ctx);
+      res = await attemptAll();
+      attempts += res.attempts;
+    }
+
     if (res.ok) {
       if (prev && opts.ledger) await opts.ledger.delete(prev.id);
-      record({ hub: route.hub, plug: route.name, ...(route.id ? { plugId: route.id } : {}), f, env: redact(env), ok: true, status: res.value.status, attempts: res.attempts, ...retryOf });
-      return { ok: true, status: res.value.status, response: res.value, id: env.id, attempts: res.attempts };
+      record({ hub: route.hub, plug: route.name, ...(route.id ? { plugId: route.id } : {}), f, env: redact(env), ok: true, status: res.value.status, attempts, ...retryOf });
+      return { ok: true, status: res.value.status, response: res.value, id: env.id, attempts };
+    }
+
+    // ログインを断られた・ログインし直しても断られた：そのプラグだけ止め、台帳に「ログイン失敗」と残して知らせる
+    const stop = relogin && (loginFailed || (relogged && refusedByApi()));
+    if (stop) {
+      const at = opts.now();
+      await stops.put(plugKey(route), { at, code: "LOGIN_FAILED", f: route.f });
+      try {
+        opts.onNotice?.({
+          hub: route.hub, plug: route.name, ...(route.id ? { plugId: route.id } : {}), f: route.f, code: "LOGIN_FAILED", at,
+          notice: { level: "error", summary: `プラグ ${route.name} のログインに失敗したので止めました。ログイン情報を確かめて入れ直してください` },
+        });
+      } catch {
+        /* 知らせの失敗で止めた記録を崩さない */
+      }
     }
 
     // 届かなかった：API キーの誤り（401・403・一時トークンが取れない）と、やり直してよい失敗は台帳へ
     const st = res.status;
-    const keep = authFailed || st === 401 || st === 403 || res.reason !== "NOT_RETRYABLE";
+    const keep = stop || authFailed || st === 401 || st === 403 || res.reason !== "NOT_RETRYABLE";
     const notBefore = retryAfter !== undefined ? opts.now() + retryAfter * 1000 : undefined;
-    const ledgered = keep ? await toLedger(prev, ledgerId, route, stored, env.at, st, authFailed ? "NO_KEY" : res.reason, notBefore) : undefined;
+    const last2 = stop ? "LOGIN_FAILED" : authFailed ? "NO_KEY" : res.reason;
+    const ledgered = keep ? await toLedger(prev, ledgerId, route, stored, env.at, st, last2, notBefore) : undefined;
     if (!keep && prev && opts.ledger) await opts.ledger.delete(prev.id);
     record({
-      hub: route.hub, plug: route.name, ...(route.id ? { plugId: route.id } : {}), f, env: redact(env), ok: false, status: st, attempts: res.attempts,
-      reason: authFailed ? "AUTH" : res.reason, ...(ledgered ? { ledgered } : {}), ...retryOf,
+      hub: route.hub, plug: route.name, ...(route.id ? { plugId: route.id } : {}), f, env: redact(env), ok: false, status: st, attempts,
+      reason: stop ? "LOGIN_FAILED" : authFailed ? "AUTH" : res.reason, ...(ledgered ? { ledgered } : {}), ...retryOf,
     });
-    return { ok: false, status: st, response: last, id: env.id, attempts: res.attempts, reason: res.reason, ...(ledgered ? { ledgered } : {}) };
+    return { ok: false, status: st, response: last, id: env.id, attempts, reason: res.reason, ...(ledgered ? { ledgered } : {}) };
   }
 
-  async function resendItem(item: LedgerItem): Promise<OutboundResult | { ok: false; id: string; code: OutboundCode | "NOT_FOUND" }> {
+  async function resendItem(item: LedgerItem): Promise<OutboundResult | { ok: false; id: string; code: OutboundCode | "NOT_FOUND" | "NO_BODY" }> {
     let s: Stored;
     try {
       s = JSON.parse(await openBodyText({ co: item.co, id: item.id, b: item.sealed }, opts.ledgerKey!)) as Stored;
     } catch {
       return { ok: false, id: item.id, code: "NOT_FOUND" };
     }
-    const req: OutboundRequest = {
+    let req: OutboundRequest = {
       url: s.url,
       method: s.method,
       headers: new Headers(s.headers),
       ...(s.body ? { body: "t" in s.body ? s.body.t : fromB64(s.body.b64) } : {}),
       ...(s.tk !== undefined ? { tk: s.tk } : {}),
     };
+    // 本文を残していない物は、呼ぶ側が作り直した本文でだけ送る（本文なしで送って秘密欄を空にしない）
+    if (item.bodyless) {
+      let again: Awaited<ReturnType<NonNullable<OutboundOptions["refill"]>>>;
+      try {
+        again = await opts.refill?.({ id: item.id, hub: item.hub, f: item.f, url: s.url, method: s.method, ...(s.secretName !== undefined ? { secretName: s.secretName } : {}) });
+      } catch {
+        again = undefined;
+      }
+      if (!again || again.body === undefined) return { ok: false, id: item.id, code: "NO_BODY" };
+      req = { ...req, headers: new Headers(again.headers ?? {}), body: again.body, ...(s.secretName !== undefined ? { secretName: s.secretName } : {}) };
+    }
     try {
       return await run(item.f, req, item);
     } catch (e) {
@@ -409,11 +558,15 @@ export function createOutbound(opts: OutboundOptions): Outbound {
       }
       return { sent, failed };
     },
-    allowed(f) {
+    async allowed(f) {
       const g = gate(f);
       if (!g.ok) return g;
-      if (secretOf(g.route) === undefined) return { ok: false, code: "NO_KEY" };
+      if ((await secretOf(g.route)) === undefined) return { ok: false, code: "NO_KEY" };
+      if (await isStopped(g.route)) return { ok: false, code: "LOGIN_STOPPED" };
       return g;
+    },
+    async resume(plug) {
+      await stops.delete(plug);
     },
   };
 }
