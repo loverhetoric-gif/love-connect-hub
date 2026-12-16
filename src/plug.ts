@@ -15,7 +15,7 @@ export const HOOK_PATH_PREFIX = "/lch/v1/hook/";
 /** Webhook の署名の確かめ方の指定 */
 export interface VerifyConfig {
   type: string;
-  /** 署名の鍵の置き場所（env:名前） */
+  /** 署名シークレットの置き場所（env:名前） */
   key: string;
   /** 時刻のずれの許容（秒）。時刻を署名に含む型だけが使う */
   toleranceSec?: number;
@@ -38,7 +38,7 @@ export interface PlugDecl {
   key?: string;
   /** 置き場所に入っている値の種類（既定 apikey。login は HeavyWorker の kind: login） */
   keyKind?: KeyKind;
-  /** 秘密欄へ書き込むプラグの印。土台は本文を台帳に残さない */
+  /** 秘密欄へ書き込むプラグの設定。土台は本文を台帳に残さない */
   secretBody?: boolean;
   /** 試す回数（最初の 1 回を含む。1〜4、既定 1） */
   attempts?: number;
@@ -257,12 +257,12 @@ function readPlug(hub: string, name: string, raw: PlugDecl | string, opts: Requi
     if (!v || typeof v.type !== "string" || !opts.verifyTypes.has(v.type)) {
       bad("UNKNOWN_VERIFY", `署名の型が一覧にありません：${String(v?.type ?? "").slice(0, 40)}`);
     }
-    if (!v || typeof v.key !== "string") bad("NO_KEY_REF", "Webhook の署名の鍵の置き場所（verify.key）が要ります");
+    if (!v || typeof v.key !== "string") bad("NO_KEY_REF", "Webhook の署名シークレットの置き場所（verify.key）が要ります");
     else {
       try {
-        if (parseKeyRef(v.key).store !== "env") bad("BAD_DECLARATION", "署名の鍵の置き場所は env:名前 だけです");
+        if (parseKeyRef(v.key).store !== "env") bad("BAD_DECLARATION", "署名シークレットの置き場所は env:名前 だけです");
       } catch {
-        bad("BAD_DECLARATION", "署名の鍵の置き場所は env:大文字の名前 です");
+        bad("BAD_DECLARATION", "署名シークレットの置き場所は env:大文字の名前 です");
       }
     }
     if (v?.toleranceSec !== undefined && !(Number.isInteger(v.toleranceSec) && v.toleranceSec >= 1 && v.toleranceSec <= 3600)) {

@@ -136,7 +136,7 @@ function pemToDer(pem: string, what: string): Uint8Array {
     if (out.length === 0) throw new Error();
     return out;
   } catch {
-    throw new AuthError("BAD_SECRET", `${what}の鍵の形が正しくありません`);
+    throw new AuthError("BAD_SECRET", `${what}の秘密鍵の形が正しくありません`);
   }
 }
 
@@ -156,7 +156,7 @@ async function importKeyOrFail(p: Promise<CryptoKey>, what: string): Promise<Cry
   try {
     return await p;
   } catch {
-    throw new AuthError("BAD_SECRET", `${what}の鍵を読み込めません`);
+    throw new AuthError("BAD_SECRET", `${what}の秘密鍵を読み込めません`);
   }
 }
 
@@ -200,7 +200,7 @@ const HEADER_NAME_RE = /^[a-z0-9-]{1,64}$/;
 
 // ---- ログイン情報（keyKind: 'login'）の読み方 ----
 // HeavyWorker の kind: login は、ID・パスワード・会社コードなどの項目を 1 つの値（JSON）にまとめて預ける。
-// 項目の印（__hw_fields・旧名 __hge_fields）は読み飛ばす。ID とパスワードは、よく使われる項目名のどれでも読む。
+// 管理用の項目（__hw_fields・旧名 __hge_fields）は読み飛ばす。ID とパスワードは、よく使われる項目名のどれでも読む。
 
 /** ID に当たる項目名（HeavyWorker の ID_NAMES と同じ並び） */
 export const LOGIN_ID_NAMES: readonly string[] = ["id", "user", "username", "user_id", "userid", "login", "login_id", "loginid", "email", "mail", "mail_address", "email_address", "account", "account_id"];
@@ -335,7 +335,7 @@ const googleSa: AuthType = {
 };
 
 // ---- 6. jwt-es256：Apple の .p8 で署名入りトークン（APNs・App Store Connect。今の apns） ----
-// 設定：iss（発行者。APNs はチーム ID）・kid（鍵の ID）・aud（App Store Connect など、相手が求める時だけ）・
+// 設定：iss（発行者。APNs はチーム ID）・kid（秘密鍵の ID）・aud（App Store Connect など、相手が求める時だけ）・
 //       ttlSec（aud がある時の有効期間。既定 1200 秒）・typ（見出しの typ。相手が求める時だけ）・
 //       scheme（既定 bearer）・header（既定 authorization）。
 // 値：.p8 の PEM。または今の apns と同じ JSON {"keyId","teamId","key"}（issuerId も可）。設定が先、JSON は補い。
@@ -366,13 +366,13 @@ const jwtEs256: AuthType = {
     let iss = typeof cfg.iss === "string" ? cfg.iss : undefined;
     let kid = typeof cfg.kid === "string" ? cfg.kid : undefined;
     if (secret.trimStart().startsWith("{")) {
-      const o = secretJson(secret, "署名の鍵");
+      const o = secretJson(secret, "署名の秘密鍵");
       pem = str(o, "key") ?? "";
       iss ??= str(o, "teamId") ?? str(o, "issuerId");
       kid ??= str(o, "keyId");
     }
-    if (!pem.includes("PRIVATE KEY")) throw new AuthError("BAD_SECRET", "署名の鍵（.p8）の形が正しくありません");
-    if (!iss || !ID_RE.test(iss) || !kid || !ID_RE.test(kid)) throw new AuthError("BAD_SECRET", "発行者（iss）と鍵の ID（kid）が要ります");
+    if (!pem.includes("PRIVATE KEY")) throw new AuthError("BAD_SECRET", "署名の秘密鍵（.p8）の形が正しくありません");
+    if (!iss || !ID_RE.test(iss) || !kid || !ID_RE.test(kid)) throw new AuthError("BAD_SECRET", "発行者（iss）と秘密鍵の ID（kid）が要ります");
     const key = await importKeyOrFail(
       subtle.importKey("pkcs8", pemToDer(pem, "署名"), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]),
       "署名",
@@ -406,19 +406,19 @@ const vapid: AuthType = {
     const ck = await cacheKey("vapid", secret, aud);
     const hit = cache.get(ck, now());
     if (hit) return { authorization: hit };
-    const o = secretJson(secret, "VAPID の鍵");
+    const o = secretJson(secret, "VAPID の公開鍵・秘密鍵");
     const pub = str(o, "publicKey");
     const priv = str(o, "privateKey");
     const sub = str(o, "subject");
     if (!pub || !priv || !sub || !/^(https:\/\/\S+|mailto:[^\s@]+@[^\s@]+)$/.test(sub)) {
-      throw new AuthError("BAD_SECRET", "VAPID の鍵に publicKey・privateKey・subject（https: か mailto:）が要ります");
+      throw new AuthError("BAD_SECRET", "VAPID の値に publicKey・privateKey・subject（https: か mailto:）が要ります");
     }
     let raw: Uint8Array;
     try {
       raw = fromBase64Url(pub);
       fromBase64Url(priv);
     } catch {
-      throw new AuthError("BAD_SECRET", "VAPID の鍵の形が正しくありません（base64url）");
+      throw new AuthError("BAD_SECRET", "VAPID の公開鍵・秘密鍵の形が正しくありません（base64url）");
     }
     if (raw.length !== 65 || raw[0] !== 4) throw new AuthError("BAD_SECRET", "VAPID の公開鍵の形が正しくありません");
     const key = await importKeyOrFail(
