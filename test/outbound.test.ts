@@ -58,6 +58,7 @@ function rig(over: { fetch?: (r: Request) => Promise<Response>; secrets?: Record
   const seen: Request[] = [];
   const secrets: Record<string, string> = over.secrets ?? { RESEND_API_KEY: "re_secret_value_123", NAVITIME_API_KEY: "nv-secret-xyz", PUSH_KEY: "pk-1" };
   const ledger = createMemoryLedger();
+  const key = ledgerKey();
   const make = async () =>
     createOutbound({
       table: buildPlugTable(HUBS),
@@ -75,9 +76,9 @@ function rig(over: { fetch?: (r: Request) => Promise<Response>; secrets?: Record
         return over.fetch ? over.fetch(r) : new Response("{}", { status: 200 });
       },
       onRecord: (r) => records.push(r),
-      ...(over.ledger === false ? {} : { ledger, ledgerKey: await ledgerKey() }),
+      ...(over.ledger === false ? {} : { ledger, ledgerKey: await key }),
     });
-  return { make, records, sleeps, seen, secrets, ledger, advance: (ms: number) => (now += ms) };
+  return { key, make, records, sleeps, seen, secrets, ledger, advance: (ms: number) => (now += ms) };
 }
 
 test("宣言：今の external の書き方と新しい plugs の書き方を同じ表に組む（認証の型の読み替え）", () => {
@@ -262,8 +263,14 @@ test("台帳：ハブが止まっている間は送り直さずに残す。直�
   const out2 = await r2.make();
   await assert.rejects(out2.send("api.pleats.mail.send", { url: "https://api.resend.com/emails" }));
   const id = (await r2.ledger.list())[0]!.id;
-  const off = await createOutbound({ table: buildPlugTable(HUBS), co: "c1", read: () => "k", now: () => T0, off: ["pleats"], ledger: r2.ledger, ledgerKey: await ledgerKey() }).resend(id);
-  assert.equal((off as { code: string }).code, "NOT_FOUND", "別の台帳のキーでは開けない");
+  const base = { table: buildPlugTable(HUBS), co: "c1", read: () => "k", now: () => T0, ledger: r2.ledger, fetch: async () => new Response("{}") };
+  const off = await createOutbound({ ...base, off: ["pleats"], ledgerKey: await r2.key }).resend(id);
+  assert.equal((off as { code: string }).code, "HUB_OFF");
+  assert.ok(await r2.ledger.get(id), "ハブが止まっている間は台帳に残す");
+  const other = await createOutbound({ ...base, ledgerKey: await ledgerKey() }).resend(id);
+  assert.equal((other as { code: string }).code, "NOT_FOUND", "別の台帳のキーでは開けない");
+  assert.equal((await createOutbound({ ...base, ledgerKey: await r2.key }).resend(id)).ok, true);
+  assert.equal(await r2.ledger.get(id), undefined);
 });
 
 test("台帳を使うときは暗号化のキーが必須。Retry-After は秒と HTTP の日付を読む", async () => {
