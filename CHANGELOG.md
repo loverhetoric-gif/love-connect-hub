@@ -2,6 +2,13 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.5.22（2026-12-16）
+
+- 対象のレーン：（api）
+- 規格書 第19章（文書だけの変更。コードは変えない）：`api.upbeater.run.request` の許可リストに、WORLD ruler. の常駐の再起動（`.upbeater/resident-restart.yml`）を足した。LOVE connect Commons. 0.3.19 §4-6 の道 B（G5）。生きているが働けない WORLD ruler. 本体を、Upbeater の Runner から止めてから起こし直すため。
+  - `inputs` は値まで固定：`target` は `worldrulers` だけ、`force` は `true`／`false` だけ。ほかの常駐は WORLD ruler. が自分で起こす（道 A）ので、ここには載せない。
+  - 再起動の結果の `event`（`event.worldrulers.resident.restarted`）は、受ける側がいないので足さない。
+
 ## 2.5.21（2026-12-16）
 
 - 対象のレーン：（api）
