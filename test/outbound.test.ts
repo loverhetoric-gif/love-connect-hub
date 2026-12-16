@@ -153,11 +153,13 @@ test("断る順：NOT_DECLARED → HUB_OFF → BAD_URL → HOST_NOT_ALLOWED → 
   assert.equal(await code("api.pleats.mail.send", "http://api.resend.com/emails"), "HOST_NOT_ALLOWED");
   assert.equal(await code("api.pleats.mail.send", "https://evil.example.com/emails"), "HOST_NOT_ALLOWED");
   assert.equal(await code("api.pleats.mail.send", "https://api.resend.com/domains"), "HOST_NOT_ALLOWED");
+  assert.equal(await code("api.pleats.mail.send", "https://api.resend.com/emailsX"), "HOST_NOT_ALLOWED");
   assert.equal(await code("api.pleats.mail.send", "https://user:pw@api.resend.com/emails"), "HOST_NOT_ALLOWED");
   assert.equal(await code("api.pleats.push.web", "https://notify.windows.com/"), "HOST_NOT_ALLOWED");
   assert.equal(await code("api.pleats.push.web", "https://a.notify.windows.com/"), "NO_KEY");
   assert.equal(await code("api.pleats.mail.send", "https://api.resend.com/emails"), "SENT");
   assert.equal(r.seen.length, 1);
+  await assert.rejects(out.send("api.pleats.mail.send", { url: "https://api.resend.com/emails/1", method: "GET", body: "x" }), { code: "BAD_URL" });
   assert.equal(out.allowed("api.pleats.push.web").ok, false);
   assert.equal(out.allowed("api.pleats.mail.send").ok, true);
 });

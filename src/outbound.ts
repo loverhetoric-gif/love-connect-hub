@@ -271,6 +271,8 @@ export function createOutbound(opts: OutboundOptions): Outbound {
     }
     const method = (req.method ?? "GET").toUpperCase();
     if (!/^[A-Z]{1,16}$/.test(method)) refuse(f, "BAD_URL", route);
+    // 本文を持てない方法に本文を付けた（送れないので台帳にも残さない）
+    if (req.body !== undefined && (method === "GET" || method === "HEAD")) refuse(f, "BAD_URL", route);
 
     // 封筒：ホスト＋パスと方法だけ（問い合わせ文字列・本文・API キーは入れない）
     let env: Envelope;

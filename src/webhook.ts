@@ -21,7 +21,13 @@ export interface VerifyContext {
 }
 
 export type VerifyResult =
-  | { ok: true; /** 相手が付けた配達の番号（重複を見分ける） */ deliveryId?: string }
+  | {
+      ok: true;
+      /** 相手が付けた配達の番号（重複を見分ける） */
+      deliveryId?: string;
+      /** 配達の番号が署名の中にあるか。無ければ封筒の番号は本文のハッシュから作る（番号を書き換えた送り直しで重複防止をすり抜けさせない） */
+      idSigned?: boolean;
+    }
   | { ok: false; code: "NO_SIGNATURE" | "BAD_SIGNATURE" | "STALE" };
 
 export interface VerifyType {
@@ -120,7 +126,7 @@ const svix: VerifyType = {
       if (!part.startsWith("v1,")) continue;
       const sig = b64ToBytes(part.slice(3));
       if (!sig || sig.byteLength !== 32) continue;
-      if (await subtle.verify("HMAC", key, sig, signed)) return { ok: true, deliveryId: id };
+      if (await subtle.verify("HMAC", key, sig, signed)) return { ok: true, deliveryId: id, idSigned: true };
     }
     return { ok: false, code: "BAD_SIGNATURE" };
   },
@@ -238,12 +244,13 @@ export function createWebhookHandler(opts: WebhookHandlerOptions): (req: Request
     let env: Envelope;
     try {
       const h = await sha256Hex(body);
-      const id = v.deliveryId ? (await sha256Hex(`${route.hub}.${route.name}|${v.deliveryId}`)).slice(0, 32) : undefined;
+      const seed = v.deliveryId && v.idSigned ? `id|${v.deliveryId}` : `h|${h}`;
+      const id = (await sha256Hex(`${route.hub}.${route.name}|${seed}`)).slice(0, 32);
       env = await createSender({ co: opts.co, by: route.hub, now: opts.now }).make(w.f.split(".")[0] as "event", w.f, {
         c: 1,
         len: body.byteLength,
         h,
-        ...(id ? { id } : {}),
+        id,
       });
       const r = checkEnvelope(env, { formats: opts.table.formats });
       if (!r.ok) throw new Error(r.code);

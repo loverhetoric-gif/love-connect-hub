@@ -124,9 +124,9 @@ export function hostAllowed(hosts: readonly string[], hostname: string): boolean
   return hosts.some((x) => (x.startsWith("*.") ? h.length > x.length - 1 && h.endsWith(x.slice(1)) : x === h));
 }
 
-/** パスが宣言に当たるか。宣言が無ければ全部 */
+/** パスが宣言に当たるか。宣言が無ければ全部。頭は区切り（/）で比べる（/v1 は /v1・/v1/… に当たり、/v1beta には当たらない） */
 export function pathAllowed(paths: readonly string[], pathname: string): boolean {
-  return paths.length === 0 || paths.some((p) => pathname.startsWith(p));
+  return paths.length === 0 || paths.some((p) => pathname === p || (pathname.startsWith(p) && (p.endsWith("/") || pathname[p.length] === "/")));
 }
 
 function toAuth(a: AuthConfig | string | undefined): AuthConfig | undefined {

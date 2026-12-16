@@ -99,6 +99,11 @@ export async function openRelay(opts: RelayOptions): Promise<Relay> {
   function pipe(client: net.Socket, route: PlugRoute, host: string, port: number, env: Envelope, head: Uint8Array | null, onUp: () => void): void {
     const from = now();
     const who = { hub: route.hub, plug: route.name, ...(route.id ? { plugId: route.id } : {}), to: `${host}:${port}`, env: redact(env), from };
+    // 封筒を作る間に道具が切れていたら、相手へはつながない
+    if (client.destroyed) {
+      record({ ...who, until: now(), sent: 0, received: 0, ok: false, code: "CONNECT_FAILED" });
+      return;
+    }
     let sent = head ? head.byteLength : 0;
     let received = 0;
     let up = false;
@@ -108,7 +113,9 @@ export async function openRelay(opts: RelayOptions): Promise<Relay> {
     const finish = () => {
       if (done) return;
       done = true;
-      client.destroy();
+      // https の中継でつなげなかった時は、道具に 502 を返す
+      if (!up && head !== null && !client.destroyed) client.end("HTTP/1.1 502 Bad Gateway\r\nconnection: close\r\n\r\n");
+      else client.destroy();
       upstream.destroy();
       record({ ...who, until: now(), sent, received, ok: up, ...(up ? {} : { code: "CONNECT_FAILED" as const }) });
     };

@@ -20,8 +20,8 @@ const SVIX = {
 test("svix：公開の例で通る。複数の署名のどれかが合えばよい。時刻のずれ・違う署名は断る", async () => {
   const h = { "svix-id": SVIX.id, "svix-timestamp": SVIX.ts, "svix-signature": SVIX.sig };
   const now = Number(SVIX.ts) * 1000;
-  assert.deepEqual(await verify("svix", {}, SVIX.secret, h, SVIX.body, now), { ok: true, deliveryId: SVIX.id });
-  assert.deepEqual(await verify("svix", {}, SVIX.secret, { ...h, "svix-signature": `v1,AAAA v2,xyz ${SVIX.sig}` }, SVIX.body, now), { ok: true, deliveryId: SVIX.id });
+  assert.deepEqual(await verify("svix", {}, SVIX.secret, h, SVIX.body, now), { ok: true, deliveryId: SVIX.id, idSigned: true });
+  assert.deepEqual(await verify("svix", {}, SVIX.secret, { ...h, "svix-signature": `v1,AAAA v2,xyz ${SVIX.sig}` }, SVIX.body, now), { ok: true, deliveryId: SVIX.id, idSigned: true });
   // webhook- で始まる名前でも受ける
   assert.equal((await verify("svix", {}, SVIX.secret, { "webhook-id": SVIX.id, "webhook-timestamp": SVIX.ts, "webhook-signature": SVIX.sig }, SVIX.body, now)).ok, true);
   assert.deepEqual(await verify("svix", {}, SVIX.secret, h, SVIX.body + " ", now), { ok: false, code: "BAD_SIGNATURE" });
@@ -31,9 +31,16 @@ test("svix：公開の例で通る。複数の署名のどれかが合えばよ�
   assert.deepEqual(await verify("svix", {}, SVIX.secret, { "svix-id": SVIX.id }, SVIX.body, now), { ok: false, code: "NO_SIGNATURE" });
 });
 
+// GitHub の公開の説明（docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries）の例
+const GITHUB = {
+  secret: "It's a Secret to Everybody",
+  body: "Hello, World!",
+  sig: "sha256=757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17",
+};
+
 test("hmac-sha256：GitHub の公開の例（X-Hub-Signature-256）で通る", async () => {
-  const sig = "sha256=757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17";
-  const secret = "It's a Secret to Everybody";
+  const sig = GITHUB.sig;
+  const secret = GITHUB.secret;
   const cfg = { idHeader: "x-github-delivery" };
   assert.deepEqual(await verify("hmac-sha256", cfg, secret, { "x-hub-signature-256": sig, "x-github-delivery": "d-1" }, "Hello, World!", 0), { ok: true, deliveryId: "d-1" });
   assert.deepEqual(await verify("hmac-sha256", {}, secret, { "x-hub-signature-256": sig }, "Hello, World?", 0), { ok: false, code: "BAD_SIGNATURE" });
@@ -96,4 +103,17 @@ test("受け口：/lch/v1/hook/<プラグ名> で署名を確かめ、宣言し�
   assert.deepEqual(records.map((r) => r.code ?? "ok"), ["NOT_FOUND", "METHOD", "BAD_SIGNATURE", "ok", "ok", "NO_KEY"]);
   assert.ok(!JSON.stringify(records).includes("plJ3nmy"));
   assert.ok(!JSON.stringify(records).includes("event_type"));
+});
+
+test("hmac-sha256 の封筒の番号は本文のハッシュから作る（署名の外の配達の番号を書き換えた送り直しで、すり抜けさせない）", async () => {
+  const table = buildPlugTable([
+    { hub: "gh", plugs: { github: { f: "api.gh.repo", hosts: ["api.github.com"], webhook: { f: "event.gh.push", path: "/lch/v1/hook/github", verify: { type: "hmac-sha256", key: "env:GH_HOOK", idHeader: "x-github-delivery" } } } } },
+  ]);
+  const ids: string[] = [];
+  const handle = createWebhookHandler({ table, co: "c1", read: () => GITHUB.secret, now: () => 1, onWebhook: (d) => void ids.push(d.env.id) });
+  for (const d of ["d-1", "d-2"]) {
+    const r = await handle(new Request("https://hub.example.com/lch/v1/hook/github", { method: "POST", headers: { "x-hub-signature-256": GITHUB.sig, "x-github-delivery": d }, body: GITHUB.body }));
+    assert.equal(r.status, 202);
+  }
+  assert.equal(ids[0], ids[1]);
 });
