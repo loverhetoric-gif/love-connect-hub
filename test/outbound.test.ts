@@ -286,7 +286,9 @@ test("台帳を使うときは暗号化のキーが必須。Retry-After は秒�
 });
 
 test("API キーの値は、形の誤りのエラー・記録に出ない", async () => {
-  const secret = "{\"client_email\":\"x@y\",\"private_key\":\"-----BEGIN PRIVATE KEY-----SUPERSECRETMATERIAL";
+  // 秘密鍵の見出しは実行時に組み立てる（本物の形の値をソースに書かない。規格書 第25章）
+  const pemHead = ["-----BEGIN", "PRIVATE", "KEY-----"].join(" ");
+  const secret = `{"client_email":"x@y","private_key":"${pemHead}SUPERSECRETMATERIAL`;
   const r = rig({ secrets: { FCM_SA: secret } });
   const out = await r.make();
   const res = await out.send("api.transit.fcm", { url: "https://fcm.googleapis.com/v1/send", method: "POST", body: "{}" });

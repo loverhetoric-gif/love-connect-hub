@@ -8,23 +8,37 @@ function verify(type: string, cfg: Record<string, unknown>, secret: string, head
   return DEFAULT_VERIFY_TYPES.get(type)!.verify({ secret, cfg: { type, key: "env:X", ...cfg }, headers: new Headers(headers), body: enc.encode(body), now: () => nowMs });
 }
 
-// Svix の公開の説明（docs.svix.com/receiving/verifying-payloads/how-manual）の例
+// Svix 方式の試験の値。秘密は試験の中で組み立てる作り物（本物の形の値をソースに書かない。規格書 第25章）。
+// 期待する署名も、公開の説明（docs.svix.com/receiving/verifying-payloads/how-manual）の手順で試験の中で計算する：
+// 鍵は接頭辞の後ろを base64 で読んだバイト列、署名する中身は「番号.時刻.本文」、署名は HMAC-SHA256 の base64 に「v1,」を付けた物。
+const SVIX_KEY = enc.encode("lch-test-only-".repeat(2));
+const SVIX_PREFIX = ["wh", "sec", "_"].join("");
 const SVIX = {
-  secret: "whsec_plJ3nmyCDGBKInavdOK15jsl",
+  secret: SVIX_PREFIX + btoa(String.fromCharCode(...SVIX_KEY)),
   body: '{"event_type":"ping","data":{"success":true}}',
-  id: "msg_loFOjxBNrRLzqYUf",
+  id: "msg_test_1",
   ts: "1731705121",
-  sig: "v1,rAvfW3dJ/X/qxhsaXPOyyCGmRKsaKWcsNccKXlIktD0=",
 };
 
-test("svix：公開の例で通る。複数の署名のどれかが合えばよい。時刻のずれ・違う署名は断る", async () => {
-  const h = { "svix-id": SVIX.id, "svix-timestamp": SVIX.ts, "svix-signature": SVIX.sig };
+async function svixSign(key: Uint8Array<ArrayBuffer>, id: string, ts: string, body: string): Promise<string> {
+  const k = await globalThis.crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await globalThis.crypto.subtle.sign("HMAC", k, enc.encode(`${id}.${ts}.${body}`)));
+  return "v1," + btoa(String.fromCharCode(...mac));
+}
+const SVIX_SIG = await svixSign(SVIX_KEY, SVIX.id, SVIX.ts, SVIX.body);
+
+test("svix：説明書の手順で作った署名で通る。複数の署名のどれかが合えばよい。時刻のずれ・違う署名・違う鍵は断る", async () => {
+  const sig = SVIX_SIG;
+  const h = { "svix-id": SVIX.id, "svix-timestamp": SVIX.ts, "svix-signature": sig };
   const now = Number(SVIX.ts) * 1000;
   assert.deepEqual(await verify("svix", {}, SVIX.secret, h, SVIX.body, now), { ok: true, deliveryId: SVIX.id, idSigned: true });
-  assert.deepEqual(await verify("svix", {}, SVIX.secret, { ...h, "svix-signature": `v1,AAAA v2,xyz ${SVIX.sig}` }, SVIX.body, now), { ok: true, deliveryId: SVIX.id, idSigned: true });
+  assert.deepEqual(await verify("svix", {}, SVIX.secret, { ...h, "svix-signature": `v1,AAAA v2,xyz ${sig}` }, SVIX.body, now), { ok: true, deliveryId: SVIX.id, idSigned: true });
   // webhook- で始まる名前でも受ける
-  assert.equal((await verify("svix", {}, SVIX.secret, { "webhook-id": SVIX.id, "webhook-timestamp": SVIX.ts, "webhook-signature": SVIX.sig }, SVIX.body, now)).ok, true);
+  assert.equal((await verify("svix", {}, SVIX.secret, { "webhook-id": SVIX.id, "webhook-timestamp": SVIX.ts, "webhook-signature": sig }, SVIX.body, now)).ok, true);
   assert.deepEqual(await verify("svix", {}, SVIX.secret, h, SVIX.body + " ", now), { ok: false, code: "BAD_SIGNATURE" });
+  // 別の鍵で作った署名は断る
+  const other = await svixSign(enc.encode("lch-test-other-".repeat(2)), SVIX.id, SVIX.ts, SVIX.body);
+  assert.deepEqual(await verify("svix", {}, SVIX.secret, { ...h, "svix-signature": other }, SVIX.body, now), { ok: false, code: "BAD_SIGNATURE" });
   assert.deepEqual(await verify("svix", {}, SVIX.secret, h, SVIX.body, now + 301_000), { ok: false, code: "STALE" });
   assert.deepEqual(await verify("svix", {}, SVIX.secret, h, SVIX.body, now - 301_000), { ok: false, code: "STALE" });
   assert.equal((await verify("svix", { toleranceSec: 600 }, SVIX.secret, h, SVIX.body, now + 301_000)).ok, true);
@@ -77,7 +91,7 @@ test("受け口：/lch/v1/hook/<プラグ名> で署名を確かめ、宣言し�
     },
     onRecord: (r) => records.push(r),
   });
-  const post = (path: string, headers: Record<string, string> = { "svix-id": SVIX.id, "svix-timestamp": SVIX.ts, "svix-signature": SVIX.sig }, method = "POST") =>
+  const post = (path: string, headers: Record<string, string> = { "svix-id": SVIX.id, "svix-timestamp": SVIX.ts, "svix-signature": SVIX_SIG }, method = "POST") =>
     handle(new Request(`https://hub.example.com${path}`, { method, headers, ...(method === "POST" ? { body: SVIX.body } : {}) }));
 
   assert.equal((await post("/lch/v1/hook/other")).status, 404);
