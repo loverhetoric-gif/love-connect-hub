@@ -45,6 +45,7 @@ export type OAuthError =
   | "unsupported_grant_type"
   | "unsupported_response_type"
   | "access_denied"
+  | "invalid_scope"
   | "server_error"
   | "temporarily_unavailable";
 
@@ -58,7 +59,18 @@ export interface AppClient {
   aud: string;
   /** 戻り先（完全一致） */
   redirectUris: string[];
+  /** このアプリに許す scope（規格書 第18章の APP_SCOPES だけ）。無ければ scope は使えない */
+  scopes?: string[];
 }
+
+/**
+ * 認可の要求に付けられる scope（規格書 第18章）。決まった名前だけ。
+ * invite_accept＝招待の受け取り用の印。今のログイン状態で素通りさせず、必ずログイン（Google）を通し、
+ * Google が確かめたメール（email_verified）があれば、その回のアクセストークンにだけ email_sha256 クレームを足す。
+ */
+export const APP_SCOPES = Object.freeze({ INVITE_ACCEPT: "invite_accept" });
+const KNOWN_SCOPES: readonly string[] = [APP_SCOPES.INVITE_ACCEPT];
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
 // ---- PKCE ----
 
@@ -113,8 +125,10 @@ function checkClients(a: unknown): AppClient[] | null {
     if (typeof it.app !== "string" || !APP_ID_RE.test(it.app)) return null;
     if (typeof it.aud !== "string" || it.aud.length < 1 || it.aud.length > 200) return null;
     if (!Array.isArray(uris) || uris.length === 0 || uris.length > MAX_REDIRECT_URIS || !uris.every(validRedirectUri)) return null;
+    const scopes = it.scopes === undefined ? [] : it.scopes;
+    if (!Array.isArray(scopes) || !scopes.every((x) => typeof x === "string" && KNOWN_SCOPES.includes(x))) return null;
     if (out.some((c) => c.id === it.client_id)) return null;
-    out.push({ id: it.client_id, app: it.app, aud: it.aud, redirectUris: [...(uris as string[])] });
+    out.push({ id: it.client_id, app: it.app, aud: it.aud, redirectUris: [...(uris as string[])], ...(scopes.length ? { scopes: [...new Set(scopes as string[])] } : {}) });
   }
   return out;
 }
@@ -134,11 +148,16 @@ export interface AuthorizeFlow {
   redirect: string;
   challenge: string;
   state: string | null;
+  /** 要求の scope（APP_SCOPES のどれか）。無ければ null か省く。預けて、戻ったら同じ値を渡す */
+  scope?: string | null;
 }
 
+/** hooks.person の答え。emailSha256 は scope が invite_accept の時だけ使う（Google が確かめたメールの SHA-256。google-email-v1 の正規化） */
+export type AuthorizePerson = string | { person: string; emailSha256?: string | null };
+
 export interface AppTokenHooks {
-  /** いまログインしている人の ID を返す（無ければ null）。forceLogin は `prompt=login` */
-  person(request: Request, o: { forceLogin: boolean }): Promise<string | null>;
+  /** いまログインしている人を返す（無ければ null）。forceLogin は `prompt=login` か scope `invite_accept` の最初の 1 回。scope は要求の scope */
+  person(request: Request, o: { forceLogin: boolean; scope: string | null }): Promise<AuthorizePerson | null>;
   /** ログインを始める応答を返す。検証済みの要求（flow）を預け、ログインの後に `authorize(request, { resume: flow })` を呼ぶ。reason が `no_person` なら、ログイン状態を捨ててから */
   startLogin(flow: AuthorizeFlow, o: { request: Request; reason: "login" | "no_person" }): Promise<Response>;
   /** 認可の終わり（コードを出した・断った）の応答を加工する（預けたものを片付ける Cookie など）。省いてよい */
@@ -189,7 +208,7 @@ export const APP_TOKEN_PATHS = {
 
 export function createAppTokenServer(opts: AppTokenServerOptions): AppTokenServer {
   if (!/^https:\/\/[^/]+$/.test(opts.issuer)) throw new AppTokenConfigError("issuer は https:// ＋ ホスト（末尾の / なし）にしてください");
-  const clients = checkClients(opts.clients.map((c) => ({ client_id: c.id, app: c.app, aud: c.aud, redirect_uris: c.redirectUris })));
+  const clients = checkClients(opts.clients.map((c) => ({ client_id: c.id, app: c.app, aud: c.aud, redirect_uris: c.redirectUris, ...(c.scopes ? { scopes: c.scopes } : {}) })));
   if (!clients) throw new AppTokenConfigError("アプリの登録の形が正しくありません");
   const access = parseTtl(opts.ttl?.access, DEFAULT_ACCESS_TTL, ACCESS_TTL_MIN, ACCESS_TTL_MAX);
   const refresh = parseTtl(opts.ttl?.refresh, DEFAULT_REFRESH_TTL, REFRESH_TTL_MIN, REFRESH_TTL_MAX);
@@ -219,9 +238,9 @@ export function createAppTokenServer(opts: AppTokenServerOptions): AppTokenServe
     if (request.method !== "GET") return oauthError(405, "invalid_request");
     const q = new URL(request.url).searchParams;
     const resume = o.resume;
-    const p: { client: string | null; redirect: string | null; challenge: string | null; state: string | null } = resume
-      ? { client: resume.client, redirect: resume.redirect, challenge: resume.challenge, state: resume.state }
-      : { client: q.get("client_id"), redirect: q.get("redirect_uri"), challenge: q.get("code_challenge"), state: q.get("state") };
+    const p: { client: string | null; redirect: string | null; challenge: string | null; state: string | null; scope: string | null } = resume
+      ? { client: resume.client, redirect: resume.redirect, challenge: resume.challenge, state: resume.state, scope: resume.scope ?? null }
+      : { client: q.get("client_id"), redirect: q.get("redirect_uri"), challenge: q.get("code_challenge"), state: q.get("state"), scope: q.get("scope") };
     // client_id と redirect_uri が確かめられないときは、戻り先へ返さず、画面に直接エラーを返す（RFC 6749 §4.1.2.1）
     const client = clientOf(p.client);
     if (!client || p.redirect === null || !client.redirectUris.includes(p.redirect)) return oauthError(400, "invalid_request", "client_id_or_redirect_uri");
@@ -244,15 +263,22 @@ export function createAppTokenServer(opts: AppTokenServerOptions): AppTokenServe
       // PKCE は必須。S256 だけ（plain は受け付けない）
       if (q.get("code_challenge_method") !== "S256" || !isCodeChallenge(p.challenge)) return back({ error: "invalid_request" }, "denied");
     }
-    const flow: AuthorizeFlow = { client: client.id, redirect: redirectUri, challenge: p.challenge as string, state: p.state };
-    const person = await hooks.person(request, { forceLogin: !resume && q.get("prompt") === "login" });
+    // scope は決まった名前で、このアプリに許した物だけ（RFC 6749 §4.1.2.1 の invalid_scope）。空は無いのと同じ
+    const scope = p.scope === "" ? null : p.scope;
+    if (scope !== null && !(client.scopes ?? []).includes(scope)) return back({ error: "invalid_scope" }, "denied");
+    const inviteAccept = scope === APP_SCOPES.INVITE_ACCEPT;
+    const flow: AuthorizeFlow = { client: client.id, redirect: redirectUri, challenge: p.challenge as string, state: p.state, ...(scope !== null ? { scope } : {}) };
+    // 招待の受け取り用の印：今のログイン状態で素通りさせず、必ずログインを通す（その回に Google が確かめたメールだけを使うため）
+    const got0 = await hooks.person(request, { forceLogin: !resume && (q.get("prompt") === "login" || inviteAccept), scope });
+    const person = typeof got0 === "string" ? got0 : got0 ? got0.person : null;
+    const emailSha256 = inviteAccept && got0 && typeof got0 === "object" && typeof got0.emailSha256 === "string" && SHA256_HEX_RE.test(got0.emailSha256) ? got0.emailSha256 : undefined;
     if (!person) {
       // ログインしていない：戻ってきても同じなら、断る
       if (resume) return back({ error: "access_denied" }, "denied");
       return hooks.startLogin(flow, { request, reason: "login" });
     }
     const code = randomToken(32);
-    const got = await store.issueCode({ person, client: client.id, redirect: redirectUri, challenge: flow.challenge, codeSha: await sha256Hex(code), ttl: codeTtl! });
+    const got = await store.issueCode({ person, client: client.id, redirect: redirectUri, challenge: flow.challenge, codeSha: await sha256Hex(code), ttl: codeTtl!, ...(emailSha256 ? { emailSha256 } : {}) });
     if (got.code === "ok") return back({ code }, "issued");
     // 止まっている人：ログイン状態を捨てて、ログインからやり直す（戻ってきても同じなら、断る）
     if (got.code === "no_person") {
@@ -279,8 +305,9 @@ export function createAppTokenServer(opts: AppTokenServerOptions): AppTokenServe
     return f;
   }
 
-  async function mint(client: AppClient, person: string, grant: string, nowSec: number): Promise<string> {
-    return signJwt(opts.signingKey, { iss: issuer, sub: person, aud: client.aud, exp: nowSec + access!, iat: nowSec, jti: randomToken(12), client_id: client.id, gid: grant });
+  async function mint(client: AppClient, person: string, grant: string, nowSec: number, emailSha256?: string): Promise<string> {
+    // email_sha256 は、招待の受け取り用の印のログインの認可コードの交換の時だけ（リフレッシュでは付けない）
+    return signJwt(opts.signingKey, { iss: issuer, sub: person, aud: client.aud, exp: nowSec + access!, iat: nowSec, jti: randomToken(12), client_id: client.id, gid: grant, ...(emailSha256 ? { email_sha256: emailSha256 } : {}) });
   }
 
   async function token(request: Request): Promise<Response> {
@@ -319,7 +346,8 @@ export function createAppTokenServer(opts: AppTokenServerOptions): AppTokenServe
       if (got.code === "reuse") log({ at: "app_token", reuse: String(grantType) });
       return oauthError(400, got.code === "bad_input" ? "invalid_request" : "invalid_grant");
     }
-    const accessToken = await mint(client, got.person, got.grant, nowSec);
+    const emailSha256 = grantType === "authorization_code" && typeof got.emailSha256 === "string" && SHA256_HEX_RE.test(got.emailSha256) && (client.scopes ?? []).includes(APP_SCOPES.INVITE_ACCEPT) ? got.emailSha256 : undefined;
+    const accessToken = await mint(client, got.person, got.grant, nowSec, emailSha256);
     return noStore(json(200, { access_token: accessToken, token_type: "Bearer", expires_in: access, refresh_token: refreshToken }));
   }
 

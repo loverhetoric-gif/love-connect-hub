@@ -14,6 +14,8 @@ export interface CodeIssueInput {
   codeSha: string;
   /** コードの有効（秒） */
   ttl: number;
+  /** 招待の受け取り用の印（scope `invite_accept`）のログインで、Google が確かめたメールの SHA-256（email_sha256 クレーム。規格書 第18章）。コードと一緒にだけ持ち、交換で返したら持たない */
+  emailSha256?: string;
 }
 
 export interface CodeRedeemInput {
@@ -47,7 +49,7 @@ export type RevokeInput = { client: string; refreshSha: string } | { client: str
  * no_person＝いない人・止まっている人。
  */
 export type TokenGrantResult =
-  | { code: "ok"; person: string; grant: string; app?: string }
+  | { code: "ok"; person: string; grant: string; app?: string; /** 認可コードの交換の時だけ。コードと一緒に預かった email_sha256 */ emailSha256?: string }
   | { code: "invalid" | "reuse" | "no_person" | "bad_input" }
   | StoreDown;
 
@@ -72,6 +74,7 @@ interface CodeRow {
   expires: number;
   used: boolean;
   grant?: string;
+  emailSha256?: string;
 }
 interface RefreshRow {
   grant: string;
@@ -118,7 +121,8 @@ export function createMemoryAppTokenStore(opts: { now?: () => number } = {}): Me
       if (!SHA_RE.test(i.codeSha) || !i.person || !i.client || !i.redirect || !i.challenge || !(i.ttl > 0)) return { code: "bad_input" };
       if (!active(i.person)) return { code: "no_person" };
       if (codes.has(i.codeSha)) return { code: "bad_input" };
-      codes.set(i.codeSha, { person: i.person, client: i.client, redirect: i.redirect, challenge: i.challenge, expires: sec() + i.ttl, used: false });
+      if (i.emailSha256 !== undefined && !SHA_RE.test(i.emailSha256)) return { code: "bad_input" };
+      codes.set(i.codeSha, { person: i.person, client: i.client, redirect: i.redirect, challenge: i.challenge, expires: sec() + i.ttl, used: false, emailSha256: i.emailSha256 });
       return { code: "ok" };
     },
 
@@ -140,7 +144,10 @@ export function createMemoryAppTokenStore(opts: { now?: () => number } = {}): Me
       grants.set(grant, { person: row.person, client: row.client, app: i.app, revoked: false });
       refreshes.set(i.refreshSha, { grant, expires: sec() + i.ttl, used: false });
       row.grant = grant;
-      return { code: "ok", person: row.person, grant };
+      // email_sha256 は交換で 1 回だけ返し、持ち続けない
+      const emailSha256 = row.emailSha256;
+      row.emailSha256 = undefined;
+      return emailSha256 ? { code: "ok", person: row.person, grant, emailSha256 } : { code: "ok", person: row.person, grant };
     },
 
     async refresh(i) {
