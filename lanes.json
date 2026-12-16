@@ -1,5 +1,5 @@
 {
-  "package": "2.5.20",
+  "package": "2.5.21",
   "spec": 2,
   "lanes": [
     {
@@ -316,9 +316,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.2.11",
-      "updated": "2026-12-15",
+      "version": "2.2.12",
+      "updated": "2026-12-16",
       "history": [
+        {
+          "version": "2.2.12",
+          "package": "2.5.21",
+          "date": "2026-12-16",
+          "common": false,
+          "summary": "第18章：招待の受け取り用の印（scope invite_accept）と email_sha256 クレームを足した。印の付いた認可は必ずログインを通し、Google が確かめたメール（email_verified）がある時だけ、認可コードの交換で出すアクセストークンに正規化したメールの SHA-256 を足す（リフレッシュでは付けない・保存しない）。"
+        },
         {
           "version": "2.2.11",
           "package": "2.5.19",

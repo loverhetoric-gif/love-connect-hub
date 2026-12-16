@@ -79,7 +79,8 @@ export interface PendingAuthorization {
 }
 
 export interface AppTokenClient {
-  startAuthorization(opts?: { forceLogin?: boolean }): Promise<PendingAuthorization>;
+  /** scope は規格書 第18章の APP_SCOPES だけ（招待の受け取り用の印は invite_accept） */
+  startAuthorization(opts?: { forceLogin?: boolean; scope?: string }): Promise<PendingAuthorization>;
   /** 戻り先で受けた URL を渡す。state・iss を確かめてからコードを交換し、トークンを保存する */
   finishAuthorization(pending: PendingAuthorization, callbackUrl: string): Promise<void>;
   /** 使えるアクセストークンを返す（期限が近ければ取り直す）。無ければ ReauthRequired */
@@ -172,6 +173,7 @@ export function createAppTokenClient(opts: AppTokenClientOptions): AppTokenClien
       u.searchParams.set("code_challenge_method", "S256");
       u.searchParams.set("state", state);
       if (o.forceLogin) u.searchParams.set("prompt", "login");
+      if (o.scope) u.searchParams.set("scope", o.scope);
       return { url: u.toString(), state, verifier };
     },
 

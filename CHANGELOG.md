@@ -2,6 +2,13 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.5.21（2026-12-16）
+
+- 対象のレーン：（api）
+- 第18章：招待の受け取り用の印（scope `invite_accept`）と `email_sha256` クレームを足した。印の付いた認可は必ずログインを通し、Google が確かめたメール（`email_verified`）がある時だけ、認可コードの交換で出すアクセストークンに正規化したメールの SHA-256 を足す（リフレッシュでは付けない・保存しない）。
+- `createAppTokenServer`：アプリの登録の `scopes`・`invalid_scope`・`hooks.person` が `{ person, emailSha256 }` を返せる・`AuthorizeFlow.scope`。`AppTokenStore` の `issueCode` に `emailSha256`、`redeemCode` の答えに `emailSha256`。`createAppTokenClient.startAuthorization({ scope })`。
+- 第19章：`record.account.app.code.issue`・`app.code.redeem` の `email_sha`、`person.provision`・`person.claim.check` の `email_sha` の正規化（Gmail の `.`・`+`）。
+
 ## 2.5.20（2026-12-15）
 
 - 対象のレーン：キー（`key`）
