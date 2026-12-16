@@ -10,7 +10,7 @@ function verify(type: string, cfg: Record<string, unknown>, secret: string, head
 
 // Svix 方式の試験の値。秘密は試験の中で組み立てる作り物（本物の形の値をソースに書かない。規格書 第25章）。
 // 期待する署名も、公開の説明（docs.svix.com/receiving/verifying-payloads/how-manual）の手順で試験の中で計算する：
-// 鍵は接頭辞の後ろを base64 で読んだバイト列、署名する中身は「番号.時刻.本文」、署名は HMAC-SHA256 の base64 に「v1,」を付けた物。
+// 署名シークレットは接頭辞の後ろを base64 で読んだバイト列にして使う。署名する中身は「番号.時刻.本文」、署名は HMAC-SHA256 の base64 に「v1,」を付けた物。
 const SVIX_KEY = enc.encode("lch-test-only-".repeat(2));
 const SVIX_PREFIX = ["wh", "sec", "_"].join("");
 const SVIX = {
@@ -27,7 +27,7 @@ async function svixSign(key: Uint8Array<ArrayBuffer>, id: string, ts: string, bo
 }
 const SVIX_SIG = await svixSign(SVIX_KEY, SVIX.id, SVIX.ts, SVIX.body);
 
-test("svix：説明書の手順で作った署名で通る。複数の署名のどれかが合えばよい。時刻のずれ・違う署名・違う鍵は断る", async () => {
+test("svix：説明書の手順で作った署名で通る。複数の署名のどれかが合えばよい。時刻のずれ・違う署名・違う署名シークレットは断る", async () => {
   const sig = SVIX_SIG;
   const h = { "svix-id": SVIX.id, "svix-timestamp": SVIX.ts, "svix-signature": sig };
   const now = Number(SVIX.ts) * 1000;
@@ -36,7 +36,7 @@ test("svix：説明書の手順で作った署名で通る。複数の署名の�
   // webhook- で始まる名前でも受ける
   assert.equal((await verify("svix", {}, SVIX.secret, { "webhook-id": SVIX.id, "webhook-timestamp": SVIX.ts, "webhook-signature": sig }, SVIX.body, now)).ok, true);
   assert.deepEqual(await verify("svix", {}, SVIX.secret, h, SVIX.body + " ", now), { ok: false, code: "BAD_SIGNATURE" });
-  // 別の鍵で作った署名は断る
+  // 別の署名シークレットで作った署名は断る
   const other = await svixSign(enc.encode("lch-test-other-".repeat(2)), SVIX.id, SVIX.ts, SVIX.body);
   assert.deepEqual(await verify("svix", {}, SVIX.secret, { ...h, "svix-signature": other }, SVIX.body, now), { ok: false, code: "BAD_SIGNATURE" });
   assert.deepEqual(await verify("svix", {}, SVIX.secret, h, SVIX.body, now + 301_000), { ok: false, code: "STALE" });
@@ -62,7 +62,7 @@ test("hmac-sha256：GitHub の公開の例（X-Hub-Signature-256）で通る", a
   assert.deepEqual(await verify("hmac-sha256", {}, secret, {}, "Hello, World!", 0), { ok: false, code: "NO_SIGNATURE" });
 });
 
-test("受け口：/lch/v1/hook/<プラグ名> で署名を確かめ、宣言した形式の封筒（本文なし・len と h）で渡す", async () => {
+test("受け口：/lch/v1/hook/<プラグ名> で署名を確かめ、宣言した形式のエンベロープ（本文なし・len と h）で渡す", async () => {
   const table = buildPlugTable([
     {
       hub: "pleats",
@@ -111,7 +111,7 @@ test("受け口：/lch/v1/hook/<プラグ名> で署名を確かめ、宣言し�
   // 同じ配達の送り直しは同じ番号（受け手の重複防止で 1 回にできる）
   await post("/lch/v1/hook/resend");
   assert.equal(got[1]!.env.id, env.id);
-  // 署名の鍵が無いときは 503（相手に後で送り直してもらう）
+  // 署名シークレットが無いときは 503（相手に後で送り直してもらう）
   delete secrets.RESEND_WEBHOOK_SECRET;
   assert.equal((await post("/lch/v1/hook/resend")).status, 503);
   assert.deepEqual(records.map((r) => r.code ?? "ok"), ["NOT_FOUND", "METHOD", "BAD_SIGNATURE", "ok", "ok", "NO_KEY"]);
@@ -119,7 +119,7 @@ test("受け口：/lch/v1/hook/<プラグ名> で署名を確かめ、宣言し�
   assert.ok(!JSON.stringify(records).includes("event_type"));
 });
 
-test("hmac-sha256 の封筒の番号は本文のハッシュから作る（署名の外の配達の番号を書き換えた送り直しで、すり抜けさせない）", async () => {
+test("hmac-sha256 のエンベロープの番号は本文のハッシュから作る（署名の外の配達の番号を書き換えた送り直しで、すり抜けさせない）", async () => {
   const table = buildPlugTable([
     { hub: "gh", plugs: { github: { f: "api.gh.repo", hosts: ["api.github.com"], webhook: { f: "event.gh.push", path: "/lch/v1/hook/github", verify: { type: "hmac-sha256", key: "env:GH_HOOK", idHeader: "x-github-delivery" } } } } },
   ]);

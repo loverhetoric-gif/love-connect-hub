@@ -82,7 +82,7 @@ test("Rhetoric Studio（#43）が渡す形（ハブごとの並び。keyKind・s
   assert.equal(t.routes.get("api.heavyworker.github.secret")!.keyKind, "apikey");
 });
 
-test("ログイン情報の値：HeavyWorker の項目の印（__hw_fields・旧名 __hge_fields）を読み飛ばし、ID とパスワードを別名でも読む。basic にも使える", async () => {
+test("ログイン情報の値：HeavyWorker の管理用の項目（__hw_fields・旧名 __hge_fields）を読み飛ばし、ID とパスワードを別名でも読む。basic にも使える", async () => {
   const l = parseLogin(LOGIN);
   assert.equal(l.id, "ops@example.com");
   assert.equal(l.password, "pw-test-1");
@@ -239,7 +239,7 @@ test("form-login：ログインし直しても断られたら、そのプラグ�
   assert.equal(r.notices[0]!.hub, "heavyworker");
   assert.equal(r.notices[0]!.notice.level, "error");
   assert.ok(r.notices[0]!.notice.summary.length <= 140);
-  // 止めている間は、ほかの動く場所（同じ止めた印の置き場所を使う新しい部品）でも送らず、ログインもしない。台帳には残す
+  // 止めている間は、ほかの動く場所（同じ止めた状態の記録の置き場所を使う新しい部品）でも送らず、ログインもしない。台帳には残す
   const other = r.make();
   await assert.rejects(other.send("api.heavyworker.console.call", { url: "https://console.example.com/api", method: "POST", body: "{}" }), { code: "LOGIN_STOPPED" });
   assert.equal((await other.allowed("api.heavyworker.console.call")).ok, false);
@@ -365,7 +365,7 @@ test("form-login：同時に断られても、取り直した新しいセッシ�
   assert.equal(s.logins.length, 2);
 });
 
-test("止めた印は会社ごと。まとめての送り直しは、止めているプラグの物を作り直さずに飛ばす", async () => {
+test("止めた状態の記録は会社ごと。まとめての送り直しは、止めているプラグの物を作り直さずに飛ばす", async () => {
   const s = site({ api: () => new Response("{}", { status: 401 }) });
   const r = await rig(s.fetch);
   await r.out.send("api.heavyworker.console.call", { url: "https://console.example.com/api", method: "POST", body: "{}" });
