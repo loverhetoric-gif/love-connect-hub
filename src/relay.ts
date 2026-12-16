@@ -112,8 +112,13 @@ export async function openRelay(opts: RelayOptions): Promise<Relay> {
       upstream.destroy();
       record({ ...who, until: now(), sent, received, ok: up, ...(up ? {} : { code: "CONNECT_FAILED" as const }) });
     };
+    // 相手につながるまでの待ちは 15 秒まで（つながった後は道具の側の時間に任せる）
+    upstream.setTimeout(15_000, () => {
+      if (!up) finish();
+    });
     upstream.once("connect", () => {
       up = true;
+      upstream.setTimeout(0);
       onUp();
       if (head && head.byteLength > 0) upstream.write(head);
       client.on("data", (d: Buffer) => {
@@ -139,6 +144,10 @@ export async function openRelay(opts: RelayOptions): Promise<Relay> {
   }
 
   function onHttps(client: net.Socket): void {
+    // CONNECT の見出しが 15 秒で終わらない接続は切る
+    client.setTimeout(15_000, () => {
+      if (!client.readableFlowing || client.isPaused()) client.destroy();
+    });
     let buf = Buffer.alloc(0);
     const onData = async (d: Buffer) => {
       buf = Buffer.concat([buf, d]);
@@ -151,6 +160,7 @@ export async function openRelay(opts: RelayOptions): Promise<Relay> {
         return;
       }
       client.off("data", onData);
+      client.setTimeout(0);
       client.pause();
       const line = buf.subarray(0, buf.indexOf("\r\n")).toString("latin1");
       const rest = new Uint8Array(buf.subarray(end + 4));

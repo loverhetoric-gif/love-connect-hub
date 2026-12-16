@@ -84,6 +84,7 @@ function rig(over: { fetch?: (r: Request) => Promise<Response>; secrets?: Record
 test("宣言：今の external の書き方と新しい plugs の書き方を同じ表に組む（認証の型の読み替え）", () => {
   const t = buildPlugTable(HUBS);
   assert.deepEqual(t.routes.get("api.transit.navitime")!.auth, { type: "header", name: "x-rapidapi-key" });
+  assert.deepEqual(buildPlugTable([{ hub: "aa", external: { k: { f: "api.aa.k", hosts: ["a.example.com"], key: "env:API_KEY", auth: "header:X-Api-Key" } } }]).routes.get("api.aa.k")!.auth, { type: "header", name: "x-api-key" });
   assert.deepEqual(t.routes.get("api.transit.fcm")!.auth, { type: "google-sa", scope: "https://www.googleapis.com/auth/firebase.messaging" });
   assert.deepEqual(t.routes.get("api.transit.apns")!.auth, { type: "jwt-es256" });
   assert.deepEqual(t.routes.get("api.transit.webpush")!.auth, { type: "vapid" });
@@ -167,7 +168,7 @@ test("封筒はホスト＋パスと方法だけ。送り手の認証の見出�
   const res = await out.send("api.pleats.mail.send", {
     url: "https://api.resend.com/emails?token=QUERYSECRET",
     method: "post",
-    headers: { Authorization: "Bearer stolen", Cookie: "sid=1", "Proxy-Authorization": "x", "content-type": "application/json" },
+    headers: { Authorization: "Bearer stolen", Cookie: "sid=1", "Proxy-Authorization": "x", Host: "evil.example.com", "content-type": "application/json" },
     body: JSON.stringify({ to: "someone@example.com" }),
     tk: "w-a1B2c3D4",
   });
@@ -176,6 +177,7 @@ test("封筒はホスト＋パスと方法だけ。送り手の認証の見出�
   assert.equal(sent.headers.get("authorization"), "Bearer re_secret_value_123");
   assert.equal(sent.headers.get("cookie"), null);
   assert.equal(sent.headers.get("proxy-authorization"), null);
+  assert.equal(sent.headers.get("host"), null);
   assert.equal(sent.headers.get("content-type"), "application/json");
   assert.equal(sent.redirect, "manual");
   const rec = r.records[0]!;

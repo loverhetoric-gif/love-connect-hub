@@ -155,8 +155,8 @@ export interface Outbound {
   allowed(f: string): { ok: true; route: PlugRoute } | { ok: false; code: OutboundCode };
 }
 
-/** 送り手が付けてきても必ず捨てる認証の見出し */
-const ALWAYS_DROP = ["authorization", "proxy-authorization", "cookie"];
+/** 送り手が付けてきても必ず捨てる見出し（認証の見出しと、宛先・長さをずらせる見出し） */
+const ALWAYS_DROP = ["authorization", "proxy-authorization", "cookie", "host", "content-length", "transfer-encoding", "connection"];
 
 /** Retry-After（秒の数か HTTP の日付）を秒にする。読めなければ undefined */
 export function parseRetryAfter(v: string | null, now: number): number | undefined {

@@ -452,7 +452,7 @@ export function authRegistry(types: readonly AuthType[], base?: AuthRegistry): A
  * 型の名前だけ（bearer など）も、その型の指定として読む。
  */
 export function legacyAuth(s: string): AuthConfig | undefined {
-  if (s.startsWith("header:")) return { type: "header", name: s.slice(7) };
+  if (s.startsWith("header:")) return { type: "header", name: s.slice(7).toLowerCase() };
   if (s.startsWith("google:")) return { type: "google-sa", scope: s.slice(7) };
   if (s === "apns") return { type: "jwt-es256" };
   if (/^[a-z][a-z0-9-]{0,31}$/.test(s)) return { type: s };
