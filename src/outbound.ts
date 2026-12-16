@@ -1,7 +1,7 @@
 // 出口の共通の土台（外部のクラウドサービスへ送る）。規格書 第25章。
 // 送る前に確かめる順：形式が宣言にあるか（NOT_DECLARED）→ ハブが止まっていないか（HUB_OFF）→
-// アドレスの形（BAD_URL）→ https で宣言のホスト・パスの頭か（HOST_NOT_ALLOWED）→ 封筒（BAD_ENVELOPE）→ API キー（NO_KEY）。
-// 送るたびに封筒を 1 通作って記録する。封筒の中身はホスト＋パスと方法だけ（API キーの値・本文・問い合わせ文字列は入れない）。
+// アドレスの形（BAD_URL）→ https で宣言のホスト・パスの頭か（HOST_NOT_ALLOWED）→ エンベロープ（BAD_ENVELOPE）→ API キー（NO_KEY）。
+// 送るたびにエンベロープを 1 通作って記録する。エンベロープの中身はホスト＋パスと方法だけ（API キーの値・本文・問い合わせ文字列は入れない）。
 // 送り手が自分で付けてきた認証の見出しは捨て、API キーの値は認証の型の部品だけが触る。
 // 届かなかった物は台帳に残し（暗号化して）、API キーを入れ直した後などに台帳から送り直せる。
 // 秘密欄へ書き込むプラグ（secretBody）は、本文を台帳に残さない。送り直す時は、呼ぶ側が保管庫から本文を作り直す（refill）。
@@ -37,7 +37,7 @@ export interface OutboundRequest {
   headers?: Record<string, string> | Headers;
   /** 本文。台帳から送り直せるように、文字列かバイト列だけ */
   body?: string | Uint8Array;
-  /** 作業 ID（第22章）。付けると封筒に入る */
+  /** 作業 ID（第22章）。付けるとエンベロープに入る */
   tk?: string;
   /** 秘密欄の名前（secretBody のプラグだけ。本文の代わりに台帳に残し、送り直す時に refill へ渡す） */
   secretName?: string;
@@ -49,7 +49,7 @@ export interface OutboundResult {
   status: number;
   /** 最後の返事（届かなかったときは null） */
   response: Response | null;
-  /** 封筒の番号 */
+  /** エンベロープの番号 */
   id: string;
   attempts: number;
   /** 失敗の理由（withRetry の reason） */
@@ -58,7 +58,7 @@ export interface OutboundResult {
   ledgered?: string;
 }
 
-/** 送るたびの記録。封筒は記録に残してよい形（redact 済み） */
+/** 送るたびの記録。エンベロープは記録に残してよい形（redact 済み） */
 export interface OutboundRecord {
   hub?: string;
   plug?: string;
@@ -77,7 +77,7 @@ export interface OutboundRecord {
 
 /** 台帳の 1 件。送り先・方法・見出し（認証の見出しを除く）・本文は sealed の中に暗号化して入れる */
 export interface LedgerItem {
-  /** 台帳の番号（最初の封筒の番号） */
+  /** 台帳の番号（最初のエンベロープの番号） */
   id: string;
   hub: string;
   f: string;
@@ -98,7 +98,7 @@ export interface LedgerItem {
   bodyless?: true;
 }
 
-/** ログインに失敗して止めたプラグの印 */
+/** ログインに失敗して止めたプラグの状態の記録 */
 export interface PlugStop {
   at: number;
   code: "LOGIN_FAILED";
@@ -112,7 +112,7 @@ export interface PlugStopStore {
   delete(plug: string): Promise<void>;
 }
 
-/** 試験用・開発用の止めた印の置き場所 */
+/** 試験用・開発用の止めた状態の記録の置き場所 */
 export function createMemoryStops(): PlugStopStore {
   const m = new Map<string, PlugStop>();
   return {
@@ -266,7 +266,7 @@ interface Stored {
   secretName?: string;
 }
 
-/** 止めた印の名前。会社ごとに分ける（ほかの会社の同じプラグを止めない） */
+/** 止めた状態の記録の名前。会社ごとに分ける（ほかの会社の同じプラグを止めない） */
 const stopKey = (co: string, plug: string) => `${co}|${plug}`;
 const plugKey = (route: PlugRoute) => `${route.hub}.${route.name}`;
 
@@ -367,7 +367,7 @@ export function createOutbound(opts: OutboundOptions): Outbound {
     // 本文を持てない方法に本文を付けた（送れないので台帳にも残さない）
     if (req.body !== undefined && (method === "GET" || method === "HEAD")) refuse(f, "BAD_URL", route);
 
-    // 封筒：ホスト＋パスと方法だけ（問い合わせ文字列・本文・API キーは入れない）
+    // エンベロープ：ホスト＋パスと方法だけ（問い合わせ文字列・本文・API キーは入れない）
     let env: Envelope;
     try {
       env = await createSender({ co, by: route.hub, now: opts.now }).make(route.lane, route.f, {

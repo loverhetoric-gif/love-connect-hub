@@ -1,7 +1,7 @@
 // 中継口（実行機の上で、作業の間だけ開く中継役）。規格書 第25章。
 // 中身を書き換えられない道具（Apple の送る道具・データベースの書き出しの道具 pg_dump など）を、
 // 宣言したホスト名（と番号）にだけつなぐ。中身は暗号のまま通し、読まない・書き換えない。
-// つなぐたびに封筒を 1 通作って記録する（どのプラグ・どこへ・いつからいつまで・送った量と受けた量）。
+// つなぐたびにエンベロープを 1 通作って記録する（どのプラグ・どこへ・いつからいつまで・送った量と受けた量）。
 // Node.js の node:net を使うため、src/index.ts からは出さない（Cloudflare Workers の組み立てに入れない）。
 // 読み込みは love-connect-hub/relay から。
 
@@ -16,7 +16,7 @@ export interface RelayRecord {
   plugId?: string;
   /** 宛先（ホスト名:番号） */
   to: string;
-  /** 封筒（記録に残してよい形） */
+  /** エンベロープ（記録に残してよい形） */
   env?: ReturnType<typeof redact>;
   /** つないだ時刻・切れた時刻（ミリ秒） */
   from: number;
@@ -99,7 +99,7 @@ export async function openRelay(opts: RelayOptions): Promise<Relay> {
   function pipe(client: net.Socket, route: PlugRoute, host: string, port: number, env: Envelope, head: Uint8Array | null, onUp: () => void): void {
     const from = now();
     const who = { hub: route.hub, plug: route.name, ...(route.id ? { plugId: route.id } : {}), to: `${host}:${port}`, env: redact(env), from };
-    // 封筒を作る間に道具が切れていたら、相手へはつながない
+    // エンベロープを作る間に道具が切れていたら、相手へはつながない
     if (client.destroyed) {
       record({ ...who, until: now(), sent: 0, received: 0, ok: false, code: "CONNECT_FAILED" });
       return;

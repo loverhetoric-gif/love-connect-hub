@@ -1,6 +1,6 @@
 // Webhook の受け口（外部のクラウドサービスから受ける）。規格書 第25章。
 // 受け口のパスは /lch/v1/hook/<プラグ名>。相手の署名を「署名の型」の一覧で、生のバイト列のまま確かめてから、
-// 宣言した形式の封筒として受ける。封筒には本文を入れず、大きさとハッシュ（len・h）だけを入れる。
+// 宣言した形式のエンベロープとして受ける。エンベロープには本文を入れず、大きさとハッシュ（len・h）だけを入れる。
 // 署名の比べ方は Web Crypto の HMAC の verify（かかる時間が中身で変わらない）。
 
 import { type Envelope, checkEnvelope, redact } from "./envelope.ts";
@@ -11,7 +11,7 @@ import { readLimitedBytes, SECURITY_HEADERS } from "./http.ts";
 import { createSender } from "./sender.ts";
 
 export interface VerifyContext {
-  /** 署名の鍵の値（env: から読んだ物）。署名の型の中だけで使う */
+  /** 署名シークレットの値（env: から読んだ物）。署名の型の中だけで使う */
   secret: string;
   cfg: VerifyConfig;
   headers: Headers;
@@ -25,7 +25,7 @@ export type VerifyResult =
       ok: true;
       /** 相手が付けた配達の番号（重複を見分ける） */
       deliveryId?: string;
-      /** 配達の番号が署名の中にあるか。無ければ封筒の番号は本文のハッシュから作る（番号を書き換えた送り直しで重複防止をすり抜けさせない） */
+      /** 配達の番号が署名の中にあるか。無ければエンベロープの番号は本文のハッシュから作る（番号を書き換えた送り直しで重複防止をすり抜けさせない） */
       idSigned?: boolean;
     }
   | { ok: false; code: "NO_SIGNATURE" | "BAD_SIGNATURE" | "STALE" };
@@ -105,7 +105,7 @@ const hmacSha256: VerifyType = {
 
 /**
  * svix：Svix 方式（Resend など）。svix-id・svix-timestamp・svix-signature（webhook- で始まる名前も受ける）。
- * 署名する中身は「番号.時刻.本文」、鍵は whsec_ の後ろを base64 で読んだバイト列、署名は「v1,<base64>」を空白で並べた物（どれか 1 つが合えばよい）。
+ * 署名する中身は「番号.時刻.本文」、署名シークレットの whsec_ の後ろを base64 で読んだバイト列で確かめる、署名は「v1,<base64>」を空白で並べた物（どれか 1 つが合えばよい）。
  * 時刻は前後とも toleranceSec（既定 300 秒）まで。
  */
 const svix: VerifyType = {
@@ -162,7 +162,7 @@ const STATUS: Readonly<Record<WebhookCode, number>> = {
   HANDLER: 500,
 };
 
-/** 受けた Webhook。本文は封筒に入れず、ここで渡す */
+/** 受けた Webhook。本文はエンベロープに入れず、ここで渡す */
 export interface WebhookDelivery {
   route: PlugRoute;
   env: Envelope;
@@ -194,7 +194,7 @@ export interface WebhookHandlerOptions {
   /** 受け取れる大きさ（バイト。既定 1 MiB） */
   maxBytes?: number;
   verifyTypes?: VerifyRegistry;
-  /** 受けるたびの記録（本文・署名の鍵は入らない） */
+  /** 受けるたびの記録（本文・署名シークレットは入らない） */
   onRecord?: (r: WebhookRecord) => void;
 }
 
@@ -240,7 +240,7 @@ export function createWebhookHandler(opts: WebhookHandlerOptions): (req: Request
     const v = await type.verify({ secret, cfg: w.verify, headers: req.headers, body, now: opts.now });
     if (!v.ok) return fail(v.code);
 
-    // 封筒：相手の配達の番号から決まった番号を作る（同じ配達の送り直しは同じ番号になり、受け手の重複防止で 1 回にできる）
+    // エンベロープ：相手の配達の番号から決まった番号を作る（同じ配達の送り直しは同じ番号になり、受け手の重複防止で 1 回にできる）
     let env: Envelope;
     try {
       const h = await sha256Hex(body);
