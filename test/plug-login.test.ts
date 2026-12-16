@@ -222,7 +222,7 @@ test("form-login：断られたら 1 回だけログインし直して送る", a
   assert.equal(res.ok, true);
   assert.equal(s.logins.length, 2);
   assert.equal(r.notices.length, 0);
-  assert.equal(await r.stops.get("heavyworker.console"), undefined);
+  assert.equal(await r.stops.get("c1|heavyworker.console"), undefined);
 });
 
 test("form-login：ログインし直しても断られたら、そのプラグだけ止めて台帳に「ログイン失敗」と残し、知らせる。それ以上ログインしない", async () => {
@@ -234,7 +234,7 @@ test("form-login：ログインし直しても断られたら、そのプラグ�
   assert.equal(s.calls.length, 2);
   const item = (await r.ledger.list())[0]!;
   assert.equal(item.last, "LOGIN_FAILED");
-  assert.equal((await r.stops.get("heavyworker.console"))?.code, "LOGIN_FAILED");
+  assert.equal((await r.stops.get("c1|heavyworker.console"))?.code, "LOGIN_FAILED");
   assert.equal(r.notices.length, 1);
   assert.equal(r.notices[0]!.hub, "heavyworker");
   assert.equal(r.notices[0]!.notice.level, "error");
@@ -321,4 +321,58 @@ test("secretBody でないプラグは、今までどおり本文を暗号化し
   const item = (await r.ledger.list())[0]!;
   assert.equal(item.bodyless, undefined);
   assert.deepEqual(JSON.parse(await openBodyText({ co: item.co, id: item.id, b: item.sealed }, r.ledgerKey)).body, { t: "b1" });
+});
+
+test("form-login：ログインし直した後の 403 は権限の問題として止めない", async () => {
+  const s = site({ api: () => new Response("{}", { status: 403 }) });
+  const r = await rig(s.fetch);
+  const res = await r.out.send("api.heavyworker.console.call", { url: "https://console.example.com/api", method: "POST", body: "{}" });
+  assert.equal(res.ok, false);
+  assert.equal(s.logins.length, 2);
+  assert.equal(await r.stops.get("c1|heavyworker.console"), undefined);
+  assert.equal(r.notices.length, 0);
+});
+
+test("form-login：ログイン画面へ戻す回しは、Cookie が付いていてもログインの失敗にする。sessionCookie を決めれば、その Cookie が無い返事も失敗", async () => {
+  const back = () => {
+    const h = new Headers({ location: "/login?error=1" });
+    h.append("set-cookie", "track=t1; Path=/");
+    return new Response(null, { status: 302, headers: h });
+  };
+  const s = site({ login: back });
+  const r = await rig(s.fetch);
+  assert.equal((await r.out.send("api.heavyworker.console.call", { url: "https://console.example.com/api", method: "POST", body: "{}" })).ok, false);
+  assert.equal(s.logins.length, 1);
+  assert.equal(s.calls.length, 0);
+  assert.equal(r.notices.length, 1);
+
+  const s2 = site({ login: () => new Response(null, { status: 302, headers: { location: "/home", "set-cookie": "track=t1; Path=/" } }) });
+  const table = buildPlugTable([{ hub: "heavyworker", plugs: { console: { ...FORM, auth: { type: "form-login", login: { url: "https://console.example.com/login", fields: { id: "email", password: "password" }, session: "cookie", sessionCookie: "sid" } } } } }]);
+  const out = createOutbound({ table, co: "c1", read: () => undefined, vault: async () => LOGIN, now: () => T0, fetch: s2.fetch });
+  assert.equal((await out.send("api.heavyworker.console.call", { url: "https://console.example.com/api", method: "GET" })).ok, false);
+  assert.equal(s2.logins.length, 1);
+  assert.equal(s2.calls.length, 0);
+});
+
+test("form-login：同時に断られても、取り直した新しいセッションは捨てず、ログインし直しは 1 回にまとまる", async () => {
+  const s = site({ api: (r) => new Response("{}", { status: r.headers.get("cookie")?.includes("sid=s1") ? 401 : 200 }) });
+  const r = await rig(s.fetch);
+  const send = () => r.out.send("api.heavyworker.console.call", { url: "https://console.example.com/api", method: "POST", body: "{}" });
+  await send();
+  assert.equal(s.logins.length, 2);
+  const all = await Promise.all([send(), send(), send()]);
+  assert.equal(all.every((x) => x.ok), true);
+  assert.equal(s.logins.length, 2);
+});
+
+test("止めた印は会社ごと。まとめての送り直しは、止めているプラグの物を作り直さずに飛ばす", async () => {
+  const s = site({ api: () => new Response("{}", { status: 401 }) });
+  const r = await rig(s.fetch);
+  await r.out.send("api.heavyworker.console.call", { url: "https://console.example.com/api", method: "POST", body: "{}" });
+  assert.notEqual(await r.stops.get("c1|heavyworker.console"), undefined);
+  const other = createOutbound({ table: buildPlugTable([{ hub: "heavyworker", plugs: { console: FORM } }]), co: "c2", read: () => undefined, vault: async () => LOGIN, now: () => T0, fetch: site().fetch, stops: r.stops });
+  assert.equal((await other.allowed("api.heavyworker.console.call")).ok, true);
+  const calls = s.calls.length;
+  assert.deepEqual(await r.out.resendAll(), { sent: 0, failed: 1 });
+  assert.equal(s.calls.length, calls);
 });

@@ -77,8 +77,8 @@ export interface AuthType {
    * それでも断られたらプラグを止める（アカウントが締め出されないよう、それ以上繰り返さない）。
    */
   readonly onRefused?: "relogin";
-  /** 覚えたセッションを捨てる（onRefused が relogin の型） */
-  forget?(ctx: AuthContext): Promise<void>;
+  /** 覚えたセッションを捨てる（onRefused が relogin の型）。used は断られた時に付けた見出しで、覚えている物が同じ時だけ捨てる */
+  forget?(ctx: AuthContext, used?: Record<string, string>): Promise<void>;
 }
 
 /** 認証の失敗。文は決まった文だけ（値を含めない） */
@@ -504,7 +504,7 @@ const oauthRefresh: AuthType = {
 // 断られたら 1 回だけログインし直し、それでも断られたら土台がプラグを止める（onRefused: relogin）。ログイン自体を断られた時は、ログインし直さない。
 
 const FORM_FIELD_RE = /^[A-Za-z0-9_.\-[\]]{1,64}$/;
-const LOGIN_ITEM_RE = /^[a-z][a-z0-9_]{0,30}$/;
+const LOGIN_ITEM_RE = /^[A-Za-z][A-Za-z0-9_]{0,30}$/;
 const TOKEN_FIELD_RE = /^[A-Za-z0-9_]{1,64}(?:\.[A-Za-z0-9_]{1,64}){0,3}$/;
 /** セッションを覚えておく既定の長さ（秒）。断られたら、その前でもログインし直す */
 const FORM_SESSION_TTL_SEC = 1800;
@@ -542,20 +542,27 @@ const formLogin: AuthType = {
     const ent = Object.entries(f as Record<string, unknown>);
     if (ent.length > 10) return "login.fields は 10 個までです";
     for (const [item, name] of ent) {
-      if (!LOGIN_ITEM_RE.test(item)) return "login.fields の項目名は小文字の英数字と _ です";
+      if (!LOGIN_ITEM_RE.test(item)) return "login.fields の項目名は英数字と _ です";
       if (typeof name !== "string" || !FORM_FIELD_RE.test(name)) return "login.fields の欄の名前の形が正しくありません";
     }
     if (!("id" in (f as object)) || !("password" in (f as object))) return "login.fields には id と password が要ります";
     if (c.session !== "cookie" && c.session !== "token") return "login.session は cookie か token です";
     if (c.body !== undefined && c.body !== "form" && c.body !== "json") return "login.body は form か json です";
     if (c.tokenField !== undefined && (typeof c.tokenField !== "string" || !TOKEN_FIELD_RE.test(c.tokenField))) return "login.tokenField の形が正しくありません";
+    if (c.sessionCookie !== undefined && (typeof c.sessionCookie !== "string" || !/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$/.test(c.sessionCookie))) return "login.sessionCookie の形が正しくありません";
     if (c.ttlSec !== undefined && !(Number.isInteger(c.ttlSec) && (c.ttlSec as number) >= 60 && (c.ttlSec as number) <= 86400)) return "login.ttlSec は 60〜86400 の整数です";
     return undefined;
   },
   ownUrls: (cfg) => (typeof loginCfg(cfg).url === "string" ? [String(loginCfg(cfg).url)] : []),
   headerName: (cfg) => (loginCfg(cfg).session === "token" ? "authorization" : "cookie"),
-  async forget({ secret, cfg, cache }) {
-    cache.delete(await cacheKey("form-login", secret, String(loginCfg(cfg).url)));
+  async forget({ secret, cfg, now, cache }, used) {
+    const ck = await cacheKey("form-login", secret, String(loginCfg(cfg).url));
+    const hit = cache.get(ck, now());
+    if (hit === undefined) return;
+    // 同時に送ったほかの送信が、もう新しいセッションに取り直していれば捨てない（ログインの回数を増やさない）
+    const cur = loginCfg(cfg).session === "token" ? `Bearer ${hit}` : hit;
+    if (used && Object.values(used)[0] !== cur) return;
+    cache.delete(ck);
   },
   async headers({ secret, cfg, now, fetch, cache }) {
     const c = loginCfg(cfg);
@@ -589,6 +596,17 @@ const formLogin: AuthType = {
         // 相手の一時的な失敗（届かない・5xx・429）だけは、やり直してよい失敗にする。それ以外は、ログインを断られたとして繰り返さない
         if (resp.status === 0 || resp.status === 429 || resp.status >= 500) throw new AuthError("TOKEN_FAILED", "ログイン画面が一時的に答えません", resp.status);
         if (resp.status >= 400 || resp.status < 200) throw new AuthError("LOGIN_FAILED", "ログインを断られました", resp.status);
+        // ログイン画面（同じパス）へ戻す回しは、ID・パスワードを断られたとして扱う（失敗の時にも Cookie を出す相手がある）
+        if (resp.status >= 300) {
+          const loc = resp.headers.get("location");
+          let back = false;
+          try {
+            back = loc !== null && new URL(loc, url).pathname === new URL(url).pathname;
+          } catch {
+            back = false;
+          }
+          if (back) throw new AuthError("LOGIN_FAILED", "ログインを断られました", resp.status);
+        }
         let v: string | undefined;
         if (token) {
           let o: unknown;
@@ -603,7 +621,9 @@ const formLogin: AuthType = {
             .getSetCookie()
             .map((s) => s.split(";")[0]!.trim())
             .filter((s) => /^[^=\s;,]+=/.test(s));
-          v = pairs.length > 0 ? pairs.join("; ") : undefined;
+          // セッションの Cookie の名前を決めてあれば、それが返った時だけログインできたとする
+          const named = typeof c.sessionCookie === "string" ? pairs.some((s) => s.startsWith(`${c.sessionCookie}=`) && s.length > String(c.sessionCookie).length + 1) : true;
+          v = pairs.length > 0 && named ? pairs.join("; ") : undefined;
         }
         if (v === undefined) throw new AuthError("LOGIN_FAILED", "ログインの返事にセッションがありません", resp.status);
         headerSafe(v, "セッション");

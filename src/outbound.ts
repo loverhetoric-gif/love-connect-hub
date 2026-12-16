@@ -266,6 +266,8 @@ interface Stored {
   secretName?: string;
 }
 
+/** 止めた印の名前。会社ごとに分ける（ほかの会社の同じプラグを止めない） */
+const stopKey = (co: string, plug: string) => `${co}|${plug}`;
 const plugKey = (route: PlugRoute) => `${route.hub}.${route.name}`;
 
 export function createOutbound(opts: OutboundOptions): Outbound {
@@ -313,7 +315,7 @@ export function createOutbound(opts: OutboundOptions): Outbound {
   /** ログインし直しの型のプラグを、ログインの失敗で止めているか */
   async function isStopped(route: PlugRoute): Promise<boolean> {
     if (authTypes.get(route.auth.type)?.onRefused !== "relogin") return false;
-    return (await stops.get(plugKey(route))) !== undefined;
+    return (await stops.get(stopKey(co, plugKey(route)))) !== undefined;
   }
 
   async function seal(id: string, s: Stored): Promise<string> {
@@ -422,11 +424,13 @@ export function createOutbound(opts: OutboundOptions): Outbound {
     let retryAfter: number | undefined;
     let authFailed = false;
     let loginFailed = false;
+    let used: Record<string, string> | undefined;
     const attemptAll = () => withRetry(
       async () => {
         let add: Record<string, string>;
         try {
           add = await type.headers(ctx);
+          used = add;
         } catch (e) {
           authFailed = true;
           if (e instanceof AuthError && e.code === "LOGIN_FAILED") loginFailed = true;
@@ -463,7 +467,7 @@ export function createOutbound(opts: OutboundOptions): Outbound {
     if (relogin && refusedByApi()) {
       // 1 回だけログインし直す（やり直しの回数の外で 1 回だけ）
       relogged = true;
-      await type.forget?.(ctx);
+      await type.forget?.(ctx, used);
       res = await attemptAll();
       attempts += res.attempts;
     }
@@ -474,11 +478,12 @@ export function createOutbound(opts: OutboundOptions): Outbound {
       return { ok: true, status: res.value.status, response: res.value, id: env.id, attempts };
     }
 
-    // ログインを断られた・ログインし直しても断られた：そのプラグだけ止め、台帳に「ログイン失敗」と残して知らせる
-    const stop = relogin && (loginFailed || (relogged && refusedByApi()));
+    // ログインを断られた・ログインし直しても 401 で断られた：そのプラグだけ止め、台帳に「ログイン失敗」と残して知らせる。
+    // ログインし直した後の 403 は、その宛先の権限の問題として止めない（ほかの呼び出しまで止めない）
+    const stop = relogin && (loginFailed || (relogged && !res.ok && !authFailed && res.status === 401));
     if (stop) {
       const at = opts.now();
-      await stops.put(plugKey(route), { at, code: "LOGIN_FAILED", f: route.f });
+      await stops.put(stopKey(co, plugKey(route)), { at, code: "LOGIN_FAILED", f: route.f });
       try {
         opts.onNotice?.({
           hub: route.hub, plug: route.name, ...(route.id ? { plugId: route.id } : {}), f: route.f, code: "LOGIN_FAILED", at,
@@ -552,6 +557,12 @@ export function createOutbound(opts: OutboundOptions): Outbound {
         if (filter.hub !== undefined && item.hub !== filter.hub) continue;
         if (filter.f !== undefined && item.f !== filter.f) continue;
         if (item.notBefore !== undefined && item.notBefore > opts.now()) continue;
+        // ログインの失敗で止めているプラグの物は、本文を作り直さずに飛ばす（動かし直した後に送る）
+        const route = opts.table.routes.get(item.f);
+        if (route && (await isStopped(route))) {
+          failed++;
+          continue;
+        }
         const r = await resendItem(item);
         if (r.ok) sent++;
         else failed++;
@@ -566,7 +577,7 @@ export function createOutbound(opts: OutboundOptions): Outbound {
       return g;
     },
     async resume(plug) {
-      await stops.delete(plug);
+      await stops.delete(stopKey(co, plug));
     },
   };
 }
