@@ -15,6 +15,7 @@ export interface AuthConfig {
 export interface TokenCache {
   get(key: string, now: number): string | undefined;
   set(key: string, value: string, until: number): void;
+  delete(key: string): void;
   clear(): void;
 }
 
@@ -33,13 +34,21 @@ export function createTokenCache(): TokenCache {
     set(key, value, until) {
       m.set(key, { value, until });
     },
+    delete(key) {
+      m.delete(key);
+    },
     clear: () => m.clear(),
   };
 }
 
+/** 置き場所に入っている値の種類。apikey は API キー・トークン、login は HeavyWorker の kind: login（ログイン情報を 1 つにまとめた値） */
+export type KeyKind = "apikey" | "login";
+
 export interface AuthContext {
-  /** API キー・トークンの値（env: から読んだ物）。認証の型の中だけで使う */
+  /** API キー・トークン・ログイン情報の値（env: か vault: から読んだ物）。認証の型の中だけで使う */
   secret: string;
+  /** 値の種類（省くと apikey） */
+  keyKind?: KeyKind;
   cfg: AuthConfig;
   /** 送り先 */
   url: URL;
@@ -59,13 +68,25 @@ export interface AuthType {
   headerName(cfg: AuthConfig): string;
   /** 付ける見出し（名前は小文字）。失敗は AuthError で投げる */
   headers(ctx: AuthContext): Promise<Record<string, string>>;
+  /** 読める値の種類（既定は apikey だけ） */
+  readonly keyKinds?: readonly KeyKind[];
+  /** この型が自分で送る先（ログイン画面など）。プラグの hosts に入っていて https であることを、宣言の検査で確かめる */
+  ownUrls?(cfg: AuthConfig): string[];
+  /**
+   * 相手に断られた（401・403）時の決まり。"relogin" の型は、覚えたセッションを捨てて 1 回だけログインし直し、
+   * それでも断られたらプラグを止める（アカウントが締め出されないよう、それ以上繰り返さない）。
+   */
+  readonly onRefused?: "relogin";
+  /** 覚えたセッションを捨てる（onRefused が relogin の型）。used は断られた時に付けた見出しで、覚えている物が同じ時だけ捨てる */
+  forget?(ctx: AuthContext, used?: Record<string, string>): Promise<void>;
 }
 
 /** 認証の失敗。文は決まった文だけ（値を含めない） */
 export class AuthError extends Error {
-  readonly code: "BAD_SECRET" | "TOKEN_FAILED";
+  /** BAD_SECRET＝値の形が違う／TOKEN_FAILED＝一時トークンが取れない（一時的なこともある）／LOGIN_FAILED＝ログインを断られた（繰り返さない） */
+  readonly code: "BAD_SECRET" | "TOKEN_FAILED" | "LOGIN_FAILED";
   readonly status: number;
-  constructor(code: "BAD_SECRET" | "TOKEN_FAILED", message: string, status = 0) {
+  constructor(code: "BAD_SECRET" | "TOKEN_FAILED" | "LOGIN_FAILED", message: string, status = 0) {
     super(message);
     this.name = "AuthError";
     this.code = code;
@@ -177,6 +198,44 @@ function untilOf(now: number, expiresInSec: number): number {
 
 const HEADER_NAME_RE = /^[a-z0-9-]{1,64}$/;
 
+// ---- ログイン情報（keyKind: 'login'）の読み方 ----
+// HeavyWorker の kind: login は、ID・パスワード・会社コードなどの項目を 1 つの値（JSON）にまとめて預ける。
+// 項目の印（__hw_fields・旧名 __hge_fields）は読み飛ばす。ID とパスワードは、よく使われる項目名のどれでも読む。
+
+/** ID に当たる項目名（HeavyWorker の ID_NAMES と同じ並び） */
+export const LOGIN_ID_NAMES: readonly string[] = ["id", "user", "username", "user_id", "userid", "login", "login_id", "loginid", "email", "mail", "mail_address", "email_address", "account", "account_id"];
+/** パスワードに当たる項目名（HeavyWorker の PW_NAMES と同じ並び） */
+export const LOGIN_PASSWORD_NAMES: readonly string[] = ["password", "pass", "passwd", "pw", "pwd"];
+
+export interface LoginValue {
+  id: string;
+  password: string;
+  /** ID・パスワードを含む全部の項目（項目名 → 値） */
+  fields: Readonly<Record<string, string>>;
+}
+
+/** ログイン情報の値を読む。形が違う時は、値を出さずに決まった文で断る */
+export function parseLogin(secret: string): LoginValue {
+  const o = secretJson(secret, "ログイン情報");
+  const fields: Record<string, string> = {};
+  for (const [k, v] of Object.entries(o)) {
+    if (k.startsWith("__")) continue;
+    if (typeof v === "string" && v !== "") fields[k] = v;
+  }
+  const pick = (names: readonly string[]) => names.map((n) => fields[n]).find((v) => v !== undefined);
+  const id = pick(LOGIN_ID_NAMES);
+  const password = pick(LOGIN_PASSWORD_NAMES);
+  if (id === undefined || password === undefined) throw new AuthError("BAD_SECRET", "ログイン情報に ID かパスワードがありません");
+  return { id, password, fields };
+}
+
+/** ログイン情報から項目を 1 つ取る。id・password は別名も見る */
+function loginField(l: LoginValue, item: string): string | undefined {
+  if (item === "id") return l.id;
+  if (item === "password") return l.password;
+  return l.fields[item];
+}
+
 // ---- 1. none：認証なし ----
 
 const none: AuthType = {
@@ -219,10 +278,17 @@ const bearer: AuthType = {
 const basic: AuthType = {
   name: "basic",
   needsKey: true,
+  keyKinds: ["apikey", "login"],
   headerName: () => "authorization",
-  async headers({ secret }) {
-    if (!secret.includes(":")) throw new AuthError("BAD_SECRET", "basic の値は「利用者名:パスワード」の形です");
-    return { authorization: `Basic ${btoa(String.fromCharCode(...encoder.encode(headerSafe(secret, "API キー"))))}` };
+  async headers({ secret, keyKind }) {
+    let pair = secret;
+    if (keyKind === "login") {
+      const l = parseLogin(secret);
+      if (l.id.includes(":")) throw new AuthError("BAD_SECRET", "basic の ID に : は使えません");
+      pair = `${l.id}:${l.password}`;
+    }
+    if (!pair.includes(":")) throw new AuthError("BAD_SECRET", "basic の値は「利用者名:パスワード」の形です");
+    return { authorization: `Basic ${btoa(String.fromCharCode(...encoder.encode(headerSafe(pair, "API キー"))))}` };
   },
 };
 
@@ -432,8 +498,151 @@ const oauthRefresh: AuthType = {
   },
 };
 
-/** 最初の 8 種 */
-export const DEFAULT_AUTH_TYPES: AuthRegistry = authRegistry([none, header, bearer, basic, googleSa, jwtEs256, vapid, oauthRefresh]);
+// ---- 9. form-login：WEB のログイン画面へ ID・パスワードを送り、受け取ったセッションを付けて呼ぶ ----
+// 設定 login: { url, fields: { 値の項目名: 画面の欄の名前 }, session: 'cookie' | 'token', body?: 'form' | 'json', tokenField?, ttlSec? }
+// セッションは動いている間の記憶（覚え場所）にだけ置き、記録・台帳に残さない。
+// 断られたら 1 回だけログインし直し、それでも断られたら土台がプラグを止める（onRefused: relogin）。ログイン自体を断られた時は、ログインし直さない。
+
+const FORM_FIELD_RE = /^[A-Za-z0-9_.\-[\]]{1,64}$/;
+const LOGIN_ITEM_RE = /^[A-Za-z][A-Za-z0-9_]{0,30}$/;
+const TOKEN_FIELD_RE = /^[A-Za-z0-9_]{1,64}(?:\.[A-Za-z0-9_]{1,64}){0,3}$/;
+/** セッションを覚えておく既定の長さ（秒）。断られたら、その前でもログインし直す */
+const FORM_SESSION_TTL_SEC = 1800;
+/** 同じセッションを取りに行く処理を 1 本にまとめる（覚え場所ごと） */
+const inflight = new WeakMap<TokenCache, Map<string, Promise<string>>>();
+
+function loginCfg(cfg: AuthConfig): Record<string, unknown> {
+  const l = cfg.login;
+  return typeof l === "object" && l !== null && !Array.isArray(l) ? (l as Record<string, unknown>) : {};
+}
+
+function tokenAt(o: unknown, path: string): string | undefined {
+  let v: unknown = o;
+  for (const k of path.split(".")) v = typeof v === "object" && v !== null ? (v as Record<string, unknown>)[k] : undefined;
+  return typeof v === "string" && v !== "" ? v : undefined;
+}
+
+const formLogin: AuthType = {
+  name: "form-login",
+  needsKey: true,
+  keyKinds: ["login"],
+  onRefused: "relogin",
+  check(cfg) {
+    const l = cfg.login;
+    if (typeof l !== "object" || l === null || Array.isArray(l)) return "login（url・fields・session）が要ります";
+    const c = l as Record<string, unknown>;
+    if (typeof c.url !== "string") return "login.url が要ります";
+    try {
+      if (new URL(c.url).protocol !== "https:") return "login.url は https にしてください";
+    } catch {
+      return "login.url の形が正しくありません";
+    }
+    const f = c.fields;
+    if (typeof f !== "object" || f === null || Array.isArray(f)) return "login.fields（値の項目名: 画面の欄の名前）が要ります";
+    const ent = Object.entries(f as Record<string, unknown>);
+    if (ent.length > 10) return "login.fields は 10 個までです";
+    for (const [item, name] of ent) {
+      if (!LOGIN_ITEM_RE.test(item)) return "login.fields の項目名は英数字と _ です";
+      if (typeof name !== "string" || !FORM_FIELD_RE.test(name)) return "login.fields の欄の名前の形が正しくありません";
+    }
+    if (!("id" in (f as object)) || !("password" in (f as object))) return "login.fields には id と password が要ります";
+    if (c.session !== "cookie" && c.session !== "token") return "login.session は cookie か token です";
+    if (c.body !== undefined && c.body !== "form" && c.body !== "json") return "login.body は form か json です";
+    if (c.tokenField !== undefined && (typeof c.tokenField !== "string" || !TOKEN_FIELD_RE.test(c.tokenField))) return "login.tokenField の形が正しくありません";
+    if (c.sessionCookie !== undefined && (typeof c.sessionCookie !== "string" || !/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$/.test(c.sessionCookie))) return "login.sessionCookie の形が正しくありません";
+    if (c.ttlSec !== undefined && !(Number.isInteger(c.ttlSec) && (c.ttlSec as number) >= 60 && (c.ttlSec as number) <= 86400)) return "login.ttlSec は 60〜86400 の整数です";
+    return undefined;
+  },
+  ownUrls: (cfg) => (typeof loginCfg(cfg).url === "string" ? [String(loginCfg(cfg).url)] : []),
+  headerName: (cfg) => (loginCfg(cfg).session === "token" ? "authorization" : "cookie"),
+  async forget({ secret, cfg, now, cache }, used) {
+    const ck = await cacheKey("form-login", secret, String(loginCfg(cfg).url));
+    const hit = cache.get(ck, now());
+    if (hit === undefined) return;
+    // 同時に送ったほかの送信が、もう新しいセッションに取り直していれば捨てない（ログインの回数を増やさない）
+    const cur = loginCfg(cfg).session === "token" ? `Bearer ${hit}` : hit;
+    if (used && Object.values(used)[0] !== cur) return;
+    cache.delete(ck);
+  },
+  async headers({ secret, cfg, now, fetch, cache }) {
+    const c = loginCfg(cfg);
+    const url = String(c.url);
+    const token = c.session === "token";
+    const wrap = (v: string): Record<string, string> => (token ? { authorization: `Bearer ${v}` } : { cookie: v });
+    const ck = await cacheKey("form-login", secret, url);
+    const hit = cache.get(ck, now());
+    if (hit) return wrap(hit);
+    let runs = inflight.get(cache);
+    if (!runs) inflight.set(cache, (runs = new Map()));
+    let p = runs.get(ck);
+    if (!p) {
+      p = (async () => {
+        const l = parseLogin(secret);
+        const body: Record<string, string> = {};
+        for (const [item, name] of Object.entries(c.fields as Record<string, string>)) {
+          const v = loginField(l, item);
+          if (v === undefined) throw new AuthError("BAD_SECRET", `ログイン情報に項目 ${item} がありません`);
+          body[name] = v;
+        }
+        const json = c.body === "json";
+        const resp = await fetch(
+          new Request(url, {
+            method: "POST",
+            headers: { "content-type": json ? "application/json" : "application/x-www-form-urlencoded", accept: token ? "application/json" : "*/*" },
+            body: json ? JSON.stringify(body) : new URLSearchParams(body).toString(),
+            redirect: "manual",
+          }),
+        );
+        // 相手の一時的な失敗（届かない・5xx・429）だけは、やり直してよい失敗にする。それ以外は、ログインを断られたとして繰り返さない
+        if (resp.status === 0 || resp.status === 429 || resp.status >= 500) throw new AuthError("TOKEN_FAILED", "ログイン画面が一時的に答えません", resp.status);
+        if (resp.status >= 400 || resp.status < 200) throw new AuthError("LOGIN_FAILED", "ログインを断られました", resp.status);
+        // ログイン画面（同じパス）へ戻す回しは、ID・パスワードを断られたとして扱う（失敗の時にも Cookie を出す相手がある）
+        if (resp.status >= 300) {
+          const loc = resp.headers.get("location");
+          let back = false;
+          try {
+            back = loc !== null && new URL(loc, url).pathname === new URL(url).pathname;
+          } catch {
+            back = false;
+          }
+          if (back) throw new AuthError("LOGIN_FAILED", "ログインを断られました", resp.status);
+        }
+        let v: string | undefined;
+        if (token) {
+          let o: unknown;
+          try {
+            o = await resp.json();
+          } catch {
+            throw new AuthError("LOGIN_FAILED", "ログインの返事からトークンを読めません", resp.status);
+          }
+          v = typeof c.tokenField === "string" ? tokenAt(o, c.tokenField) : (tokenAt(o, "access_token") ?? tokenAt(o, "token"));
+        } else {
+          const pairs = resp.headers
+            .getSetCookie()
+            .map((s) => s.split(";")[0]!.trim())
+            .filter((s) => /^[^=\s;,]+=/.test(s));
+          // セッションの Cookie の名前を決めてあれば、それが返った時だけログインできたとする
+          const named = typeof c.sessionCookie === "string" ? pairs.some((s) => s.startsWith(`${c.sessionCookie}=`) && s.length > String(c.sessionCookie).length + 1) : true;
+          v = pairs.length > 0 && named ? pairs.join("; ") : undefined;
+        }
+        if (v === undefined) throw new AuthError("LOGIN_FAILED", "ログインの返事にセッションがありません", resp.status);
+        headerSafe(v, "セッション");
+        const ttl = typeof c.ttlSec === "number" ? c.ttlSec : FORM_SESSION_TTL_SEC;
+        cache.set(ck, v, now() + ttl * 1000);
+        return v;
+      })();
+      runs.set(ck, p);
+      p.then(
+        () => runs!.delete(ck),
+        () => runs!.delete(ck),
+      );
+    }
+    return wrap(await p);
+  },
+};
+
+/** 9 種（最初の 8 種と form-login） */
+export const DEFAULT_AUTH_TYPES: AuthRegistry = authRegistry([none, header, bearer, basic, googleSa, jwtEs256, vapid, oauthRefresh, formLogin]);
 
 /** 認証の型の一覧を作る。アプリが型を足すときは、既定の一覧に足した物を渡す（同じ名前は断る） */
 export function authRegistry(types: readonly AuthType[], base?: AuthRegistry): AuthRegistry {

@@ -7,7 +7,7 @@
 import type { CheckOptions } from "./envelope.ts";
 import { parseKeyRef } from "./keys.ts";
 import { type LaneName, isLane } from "./lanes.ts";
-import { type AuthConfig, type AuthRegistry, DEFAULT_AUTH_TYPES, legacyAuth } from "./plug-auth.ts";
+import { type AuthConfig, type AuthRegistry, DEFAULT_AUTH_TYPES, type KeyKind, legacyAuth } from "./plug-auth.ts";
 
 /** Webhook の受け口のパスの頭。受け口は /lch/v1/hook/<プラグ名> */
 export const HOOK_PATH_PREFIX = "/lch/v1/hook/";
@@ -34,8 +34,12 @@ export interface PlugDecl {
   paths?: readonly string[];
   /** 認証の型。{ type, ...設定 } か、今の書き方の文字列（header:名前・google:範囲・apns・vapid） */
   auth?: AuthConfig | string;
-  /** API キーの置き場所（env:名前） */
+  /** API キー・ログイン情報の置き場所（env:名前。保管庫を持つハブのプラグだけ vault:名前 も） */
   key?: string;
+  /** 置き場所に入っている値の種類（既定 apikey。login は HeavyWorker の kind: login） */
+  keyKind?: KeyKind;
+  /** 秘密欄へ書き込むプラグの印。土台は本文を台帳に残さない */
+  secretBody?: boolean;
   /** 試す回数（最初の 1 回を含む。1〜4、既定 1） */
   attempts?: number;
   /** 相手から受ける Webhook */
@@ -64,6 +68,8 @@ export interface PlugRoute {
   readonly paths: readonly string[];
   readonly auth: AuthConfig;
   readonly key: string | null;
+  readonly keyKind: KeyKind;
+  readonly secretBody: boolean;
   readonly attempts: number;
   readonly webhook?: { readonly f: string; readonly path: string; readonly verify: VerifyConfig };
   readonly relay?: { readonly type: "https" } | { readonly type: "tcp"; readonly to: string };
@@ -91,7 +97,8 @@ export type PlugProblemCode =
   | "NOT_HTTPS"
   | "NO_KEY_REF"
   | "HOOK_PATH_OVERLAP"
-  | "BAD_HOOK_PATH";
+  | "BAD_HOOK_PATH"
+  | "VAULT_NOT_ALLOWED";
 
 export interface PlugProblem {
   code: PlugProblemCode;
@@ -105,6 +112,28 @@ export interface PlugCheckOptions {
   authTypes?: AuthRegistry;
   /** 署名の型の名前の一覧（既定は webhook.ts の DEFAULT_VERIFY_TYPES の名前） */
   verifyTypes?: ReadonlySet<string>;
+  /** vault:名前 を使えるハブ（既定は DEFAULT_VAULT_HUBS） */
+  vaultHubs?: ReadonlySet<string>;
+}
+
+/**
+ * vault:名前 を使えるハブの既定（規格書 第25章）。保管庫を持つのは HeavyWorker だけなので、HeavyWorker のハブだけ。
+ * ほかのハブのプラグは env:名前 を書く（値は HeavyWorker が各アプリの秘密欄に書き込む）。
+ */
+export const DEFAULT_VAULT_HUBS: ReadonlySet<string> = new Set(["heavyworker"]);
+
+/** プラグの置き場所（env:名前 か vault:名前） */
+export interface PlugKeyRef {
+  store: "env" | "vault";
+  name: string;
+}
+
+const PLUG_KEY_RE = /^(env|vault):([A-Z][A-Z0-9_]{1,63})$/;
+
+/** プラグの置き場所を読む。形が違えば undefined */
+export function parsePlugKey(ref: string): PlugKeyRef | undefined {
+  const m = PLUG_KEY_RE.exec(ref);
+  return m ? { store: m[1] as "env" | "vault", name: m[2]! } : undefined;
 }
 
 /** 署名の型の既定の名前（webhook.ts と同じ並び。循環の読み込みを避けるため名前だけをここに置く） */
@@ -179,16 +208,35 @@ function readPlug(hub: string, name: string, raw: PlugDecl | string, opts: Requi
   }
   let key: string | null = null;
   if (d.key !== undefined) {
-    try {
-      const k = parseKeyRef(String(d.key));
-      if (k.store !== "env") bad("BAD_DECLARATION", "API キーの置き場所は env:名前 だけです");
-      key = String(d.key);
-    } catch {
-      bad("BAD_DECLARATION", "API キーの置き場所は env:大文字の名前 です");
-    }
+    const k = typeof d.key === "string" ? parsePlugKey(d.key) : undefined;
+    if (!k) bad("BAD_DECLARATION", "API キーの置き場所は env:大文字の名前 か vault:大文字の名前 です");
+    else if (k.store === "vault" && !opts.vaultHubs.has(hub)) {
+      bad("VAULT_NOT_ALLOWED", "vault:名前 は保管庫を持つハブ（HeavyWorker）のプラグだけが使えます。ほかのハブは env:名前 を書きます");
+    } else key = d.key as string;
   }
   if (type?.needsKey && d.key === undefined) bad("NO_KEY_REF", `認証の型 ${type.name} には API キーの置き場所（key）が要ります`);
   if (type && !type.needsKey && d.key !== undefined) bad("BAD_DECLARATION", "認証の型 none に API キーの置き場所は書けません");
+
+  // 値の種類：ログイン情報（login）を読めるのは、それを読める型（basic・form-login）だけ。form-login はログイン情報だけを読む
+  const keyKind: KeyKind = d.keyKind ?? "apikey";
+  if (keyKind !== "apikey" && keyKind !== "login") bad("BAD_DECLARATION", "keyKind は apikey か login です");
+  else if (type?.needsKey && !(type.keyKinds ?? ["apikey"]).includes(keyKind)) {
+    bad("BAD_DECLARATION", keyKind === "login" ? `認証の型 ${type.name} はログイン情報（keyKind: 'login'）を読めません` : `認証の型 ${type.name} には keyKind: 'login' が要ります`);
+  }
+  // 型が自分で送る先（ログイン画面など）も、https で hosts に入っていること
+  if (auth && type?.ownUrls && !type.check?.(auth)) {
+    for (const s of type.ownUrls(auth)) {
+      let u: URL | undefined;
+      try {
+        u = new URL(s);
+      } catch {
+        u = undefined;
+      }
+      if (!u || u.protocol !== "https:") bad("NOT_HTTPS", `認証の型 ${type.name} の送り先は https です`);
+      else if (!hostAllowed(hosts, u.hostname)) bad("BAD_DECLARATION", `認証の型 ${type.name} の送り先のホスト ${u.hostname.slice(0, 80)} が hosts にありません`);
+    }
+  }
+  if (d.secretBody !== undefined && typeof d.secretBody !== "boolean") bad("BAD_DECLARATION", "secretBody は true か false です");
 
   const attempts = d.attempts ?? 1;
   if (!Number.isInteger(attempts) || attempts < 1 || attempts > 4) bad("BAD_DECLARATION", "attempts は 1〜4 の整数です");
@@ -250,6 +298,8 @@ function readPlug(hub: string, name: string, raw: PlugDecl | string, opts: Requi
     paths: Object.freeze(paths),
     auth: Object.freeze({ ...auth }),
     key,
+    keyKind,
+    secretBody: d.secretBody === true,
     attempts,
     ...(webhook ? { webhook } : {}),
     ...(relay ? { relay } : {}),
@@ -259,7 +309,7 @@ function readPlug(hub: string, name: string, raw: PlugDecl | string, opts: Requi
 }
 
 function resolve(opts: PlugCheckOptions): Required<PlugCheckOptions> {
-  return { authTypes: opts.authTypes ?? DEFAULT_AUTH_TYPES, verifyTypes: opts.verifyTypes ?? DEFAULT_VERIFY_NAMES };
+  return { authTypes: opts.authTypes ?? DEFAULT_AUTH_TYPES, verifyTypes: opts.verifyTypes ?? DEFAULT_VERIFY_NAMES, vaultHubs: opts.vaultHubs ?? DEFAULT_VAULT_HUBS };
 }
 
 interface Built {

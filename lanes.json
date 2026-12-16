@@ -1,5 +1,5 @@
 {
-  "package": "2.6.0",
+  "package": "2.7.0",
   "spec": 2,
   "lanes": [
     {
@@ -316,9 +316,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "updated": "2026-12-16",
       "history": [
+        {
+          "version": "2.4.0",
+          "package": "2.7.0",
+          "date": "2026-12-16",
+          "common": false,
+          "summary": "規格書 第25章：プラグに HeavyWorker の保管庫と WEB のログイン情報を足した（設計書「HUB. 以外の接続を断る」の 2026-12-16 18:21〜18:24 の追加分）。"
+        },
         {
           "version": "2.3.0",
           "package": "2.6.0",
@@ -499,9 +506,16 @@
     {
       "name": "ai",
       "label": "AI",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "updated": "2026-12-16",
       "history": [
+        {
+          "version": "2.4.0",
+          "package": "2.7.0",
+          "date": "2026-12-16",
+          "common": false,
+          "summary": "規格書 第25章：プラグに HeavyWorker の保管庫と WEB のログイン情報を足した（設計書「HUB. 以外の接続を断る」の 2026-12-16 18:21〜18:24 の追加分）。"
+        },
         {
           "version": "2.3.0",
           "package": "2.6.0",
