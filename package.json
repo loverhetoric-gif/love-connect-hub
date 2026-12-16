@@ -5,7 +5,8 @@
   "type": "module",
   "private": true,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./relay": "./src/relay.ts"
   },
   "engines": {
     "node": ">=22.6"

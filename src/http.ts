@@ -59,9 +59,15 @@ function reject(code: keyof typeof HTTP_STATUS, field: string, message: string):
  * Content-Length の申告は先に確かめるが、申告をうのみにはしない。
  */
 export async function readLimited(req: Request, max: number): Promise<string | undefined> {
+  const all = await readLimitedBytes(req, max);
+  return all === undefined ? undefined : new TextDecoder("utf-8", { fatal: false }).decode(all);
+}
+
+/** 本文を上限までバイト列のまま読む（署名を確かめる Webhook の受け口など、生のバイト列が要るとき）。決まりは readLimited と同じ */
+export async function readLimitedBytes(req: Request, max: number): Promise<Uint8Array | undefined> {
   const declared = Number(req.headers.get("content-length") ?? "NaN");
   if (Number.isFinite(declared) && declared > max) return undefined;
-  if (!req.body) return "";
+  if (!req.body) return new Uint8Array(0);
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -81,7 +87,7 @@ export async function readLimited(req: Request, max: number): Promise<string | u
     all.set(c, off);
     off += c.byteLength;
   }
-  return new TextDecoder("utf-8", { fatal: false }).decode(all);
+  return all;
 }
 
 export interface HttpHandlerOptions {
