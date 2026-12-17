@@ -2,6 +2,15 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.10.0（2026-12-18）
+
+- 対象のレーン：（api）（record）（event）
+- 規格書だけの変更（`src/` の動きは変えていない）。利用者の確定 2026-12-18（Sweeper. の記録の読み方・形式名・完了記録の中身）による。
+- 第19章「COMMONS. の記録の配達」に「Sweeper. の巡回」を足した。Sweeper. は `commons` の一部として、第18章の端末専用トークンで中継へ送り、会社の署名シークレットを持たない。
+- `commons` が出す形式を 3 つ足した：`api.commons.patrol.read`（Sweeper. が中継へ記録を取りに行く読み取り。返事に `markdef.json` の SHA-256 を入れる）、`record.commons.patrol.done`（巡回の完了記録。次の巡回の予定時刻と `markdef.json` の SHA-256 を入れる）、`event.commons.patrol.found`（異常の知らせ。受ける側は `worldrulers`）。
+- `worldrulers` が出す記録を 5 つ足した：`record.worldrulers.allot.state`・`agent.select`・`skill.use`・`route.use`・`session.progress`。本文の必須の項目を決めた。
+- `record.worldrulers.work.mark` の受ける側を「無い（記録箱に置き、Sweeper. は読み取りで読む）」に直した。
+
 ## 2.9.0（2026-12-18）
 
 - 対象のレーン：（record）
