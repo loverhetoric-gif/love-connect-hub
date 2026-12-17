@@ -2,6 +2,13 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.8.1（2026-12-17）
+
+- 対象のレーン：（api）
+- 第18章「アプリ側のクライアント」に 8 を足した：出す側への送信は転送を追わず、転送の応答（3xx、ブラウザでは `opaqueredirect`）は届かなかった扱い（`TemporaryFailure`）にする。
+- `createAppTokenClient`：出す側への送信を `redirect: "error"` から `redirect: "manual"` に変え、転送の応答を自分で断るようにした。Cloudflare Workers（workerd。Pages Functions を含む）は `redirect: "error"` を送る前に例外にするため、この部品を Workers の上で使うと、トークンの交換が一度も送られず、いつも `TemporaryFailure` になっていた（PLEATS. の本番で、アカウントセンター経由のログインが通らなかった。2026-12-17 に判明）。転送を追わない動きは今までと同じ。
+- `examples/undertalk.ts`：同じ理由で `redirect: "manual"` にし、転送の応答を断るようにした。
+
 ## 2.8.0（2026-12-17）
 
 - 対象のレーン：（ai）（event）

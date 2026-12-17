@@ -1,5 +1,5 @@
 {
-  "package": "2.8.0",
+  "package": "2.8.1",
   "spec": 2,
   "lanes": [
     {
@@ -379,9 +379,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.4.5",
-      "updated": "2026-12-16",
+      "version": "2.4.6",
+      "updated": "2026-12-17",
       "history": [
+        {
+          "version": "2.4.6",
+          "package": "2.8.1",
+          "date": "2026-12-17",
+          "common": false,
+          "summary": "第18章「アプリ側のクライアント」に 8 を足した：出す側への送信は転送を追わず、転送の応答（3xx、ブラウザでは opaqueredirect）は届かなかった扱い（TemporaryFailure）にする。"
+        },
         {
           "version": "2.4.5",
           "package": "2.7.5",

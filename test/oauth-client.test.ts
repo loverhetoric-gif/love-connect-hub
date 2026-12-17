@@ -214,3 +214,41 @@ test("クライアント：issuer は https だけ（手元の開発の localhos
     assert.ok(!text.includes(t.refreshToken) && !text.includes(t.accessToken));
   }
 });
+
+test("クライアント：redirect: \"error\" を断る fetch（Cloudflare Workers の workerd と同じ）の下でも、ログイン・取り直し・ログアウトが通る", async () => {
+  const rig = await makeRig();
+  const sent: (RequestRedirect | undefined)[] = [];
+  const workerd = ((i: RequestInfo | URL, init?: RequestInit) => {
+    sent.push(init?.redirect);
+    if (init?.redirect === "error") throw new TypeError('Invalid redirect value, must be one of "follow" or "manual"');
+    return rig.fetch(i, init);
+  }) as typeof fetch;
+  const { client, storage } = setup(rig, { fetch: workerd });
+  const p = await client.startAuthorization();
+  await client.finishAuthorization(p, await browse(rig, p.url));
+  const first = (await storage.get())!;
+  rig.clock.ms += 3600_000;
+  assert.notEqual(await client.accessToken(), first.accessToken, "取り直せる");
+  await client.signOut();
+  assert.equal(await storage.get(), null);
+  assert.ok(sent.length >= 3 && sent.every((r) => r === "manual"), "出す側への送信はすべて転送を追わない（manual）");
+});
+
+test("クライアント：出す側が転送を返したら、ついて行かずに TemporaryFailure。保存は消さない", async () => {
+  const rig = await makeRig();
+  const { client, storage } = setup(rig);
+  const p = await client.startAuthorization();
+  await client.finishAuthorization(p, await browse(rig, p.url));
+  const kept = (await storage.get())!;
+  rig.clock.ms += 3600_000;
+  let followed = false;
+  const moved = setup(rig, { storage, fetch: (async (i: RequestInfo | URL) => {
+    if (String(i).startsWith("https://elsewhere.example")) followed = true;
+    return new Response(null, { status: 302, headers: { location: "https://elsewhere.example/app/token" } });
+  }) as typeof fetch }).client;
+  await assert.rejects(moved.accessToken(), TemporaryFailure);
+  const opaque = setup(rig, { storage, fetch: (async () => Object.defineProperty(new Response(null, { status: 200 }), "type", { value: "opaqueredirect" })) as typeof fetch }).client;
+  await assert.rejects(opaque.accessToken(), TemporaryFailure, "ブラウザの opaqueredirect も転送として断る");
+  assert.equal(followed, false, "転送先へは送らない");
+  assert.deepEqual(await storage.get(), kept, "転送では保存を消さない");
+});

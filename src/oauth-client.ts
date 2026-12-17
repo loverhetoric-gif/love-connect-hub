@@ -118,11 +118,14 @@ export function createAppTokenClient(opts: AppTokenClientOptions): AppTokenClien
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
         body: new URLSearchParams(form).toString(),
-        redirect: "error",
+        // 転送は追わない（規格書 第18章「アプリ側のクライアント」8）。redirect: "error" は Cloudflare Workers（workerd）が送る前に例外にするため、
+        // "manual" で受けて、転送の応答（ブラウザでは opaqueredirect）は届かなかった扱いにする
+        redirect: "manual",
       });
     } catch {
       throw new TemporaryFailure();
     }
+    if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) throw new TemporaryFailure();
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     return { status: res.status, body: body && typeof body === "object" ? body : {} };
   }
