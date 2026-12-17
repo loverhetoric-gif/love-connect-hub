@@ -20,8 +20,10 @@ export function createUnderTalkBroker(env: UnderTalkEnv, doFetch: typeof fetch =
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${env.UNDERTALK_CALLER_TOKEN}` },
         body: JSON.stringify({ category, op, args }),
-        redirect: "error",
+        // 転送は追わない（"error" は Cloudflare の workerd が送る前に例外にするので、"manual" で受けて断る）
+        redirect: "manual",
       });
+      if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) throw new Error(`UnderTalk が別の場所へ回しました（${res.status}）`);
       const data = (await res.json().catch(() => ({}))) as { result?: unknown; error?: string };
       if (!res.ok) throw new Error(`UnderTalk が断りました（${res.status}）`);
       return data.result;
