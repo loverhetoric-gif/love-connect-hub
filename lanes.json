@@ -1,5 +1,5 @@
 {
-  "package": "2.8.1",
+  "package": "2.9.0",
   "spec": 2,
   "lanes": [
     {
@@ -759,9 +759,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.3.16",
-      "updated": "2026-12-16",
+      "version": "2.4.0",
+      "updated": "2026-12-18",
       "history": [
+        {
+          "version": "2.4.0",
+          "package": "2.9.0",
+          "date": "2026-12-18",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。利用者の指示 2026-12-18「LOVE connect HUB. 自体の改定はやれ」と、利用者の確定 2026-12-17（project mark・work mark の定義）による。"
+        },
         {
           "version": "2.3.16",
           "package": "2.7.5",

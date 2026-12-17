@@ -2,6 +2,13 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.9.0（2026-12-18）
+
+- 対象のレーン：（record）
+- 規格書だけの変更（`src/` の動きは変えていない）。利用者の指示 2026-12-18「LOVE connect HUB. 自体の改定はやれ」と、利用者の確定 2026-12-17（project mark・work mark の定義）による。
+- 第19章「COMMONS. の記録の配達」：「COMMONS. のための新しいハブ ID は作らない」を外し、LOVE connect Commons. のハブ ID `commons` を足した。今ある `record.worldrulers.commons.begin`・`note`・`end` は移し替えず、`worldrulers` が出し続ける。
+- 同じ節に「project mark と work mark の記録」を足した：`record.commons.project.begin`（`commons` が出し `worldrulers` が受ける。親の受け渡し）と `record.worldrulers.work.mark`（`worldrulers` が出す。work mark の付与と遷移のすべて）。どちらもレコードレーンで、日時と次に動く時刻は本文に入れる。署名のキーは会社ごとの 1 本のままで、新しいキーは作らない。
+
 ## 2.8.1（2026-12-17）
 
 - 対象のレーン：（api）
