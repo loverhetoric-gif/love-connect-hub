@@ -1,5 +1,5 @@
 {
-  "package": "2.7.5",
+  "package": "2.8.0",
   "spec": 2,
   "lanes": [
     {
@@ -604,9 +604,16 @@
     {
       "name": "ai",
       "label": "AI",
-      "version": "2.4.5",
-      "updated": "2026-12-16",
+      "version": "2.5.0",
+      "updated": "2026-12-17",
       "history": [
+        {
+          "version": "2.5.0",
+          "package": "2.8.0",
+          "date": "2026-12-17",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。利用者の決定 2026-12-17（PLEATS. MCP接続 D24・D25）。"
+        },
         {
           "version": "2.4.5",
           "package": "2.7.5",
@@ -942,9 +949,16 @@
     {
       "name": "event",
       "label": "イベント",
-      "version": "2.3.5",
-      "updated": "2026-12-16",
+      "version": "2.4.0",
+      "updated": "2026-12-17",
       "history": [
+        {
+          "version": "2.4.0",
+          "package": "2.8.0",
+          "date": "2026-12-17",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。利用者の決定 2026-12-17（PLEATS. MCP接続 D24・D25）。"
+        },
         {
           "version": "2.3.5",
           "package": "2.7.5",
