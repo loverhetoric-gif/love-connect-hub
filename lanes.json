@@ -1,5 +1,5 @@
 {
-  "package": "2.9.0",
+  "package": "2.10.0",
   "spec": 2,
   "lanes": [
     {
@@ -379,9 +379,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.4.6",
-      "updated": "2026-12-17",
+      "version": "2.5.0",
+      "updated": "2026-12-18",
       "history": [
+        {
+          "version": "2.5.0",
+          "package": "2.10.0",
+          "date": "2026-12-18",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。利用者の確定 2026-12-18（Sweeper. の記録の読み方・形式名・完了記録の中身）による。"
+        },
         {
           "version": "2.4.6",
           "package": "2.8.1",
@@ -759,9 +766,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.4.0",
+      "version": "2.5.0",
       "updated": "2026-12-18",
       "history": [
+        {
+          "version": "2.5.0",
+          "package": "2.10.0",
+          "date": "2026-12-18",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。利用者の確定 2026-12-18（Sweeper. の記録の読み方・形式名・完了記録の中身）による。"
+        },
         {
           "version": "2.4.0",
           "package": "2.9.0",
@@ -963,9 +977,16 @@
     {
       "name": "event",
       "label": "イベント",
-      "version": "2.4.0",
-      "updated": "2026-12-17",
+      "version": "2.5.0",
+      "updated": "2026-12-18",
       "history": [
+        {
+          "version": "2.5.0",
+          "package": "2.10.0",
+          "date": "2026-12-18",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。利用者の確定 2026-12-18（Sweeper. の記録の読み方・形式名・完了記録の中身）による。"
+        },
         {
           "version": "2.4.0",
           "package": "2.8.0",
