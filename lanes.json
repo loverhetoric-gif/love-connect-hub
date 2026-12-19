@@ -1,5 +1,5 @@
 {
-  "package": "2.10.1",
+  "package": "2.10.2",
   "spec": 2,
   "lanes": [
     {
@@ -379,9 +379,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.5.0",
-      "updated": "2026-12-18",
+      "version": "2.5.1",
+      "updated": "2026-12-19",
       "history": [
+        {
+          "version": "2.5.1",
+          "package": "2.10.2",
+          "date": "2026-12-19",
+          "common": false,
+          "summary": "規格書 第19章（文書だけの変更。コードは変えない）：api.upbeater.run.request の許可リストに、WORLD ruler. の Mac アプリの入れ直し（.upbeater/install.yml の target: mac）を足した。利用者の指示 2026-12-19（WORLD ruler. 設計書 5.131 の 4-3）。マージの後の Mac アプリの入れ替えが漏れて"
+        },
         {
           "version": "2.5.0",
           "package": "2.10.0",
