@@ -2,6 +2,13 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.11.0（2026-12-21）
+
+- 対象のレーン：（record）
+- 規格書だけの変更（`src/` の動きは変えていない）。利用者の決定 2026-12-21（第19章に起動の記録の宣告を載せる形式を足してよい）による。
+- 第19章「Sweeper. の巡回」に、`worldrulers` が出す記録 `record.worldrulers.session.launch` を足した。WORLD ruler. がセッションを立てるたびに、最初の指示の先頭に入口の宣告を入れたか（`declaration`）を 1 件残し、Sweeper. が読み取り（`api.commons.patrol.read`）で読めるようにする。本文の必須の項目は `work_id`・`dated_at`・`declaration`・`detail`。宣告が無くて起動しなかった時は `tk` を付けずに `declaration` を `false` にして出す。
+- 読み取りで返す形式を 7 つから 8 つにした（`worldrulers` が流す記録は 5 つから 6 つ）。
+
 ## 2.10.2（2026-12-19）
 
 - 対象のレーン：（api）
