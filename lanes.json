@@ -1,5 +1,5 @@
 {
-  "package": "2.12.0",
+  "package": "2.12.1",
   "spec": 2,
   "lanes": [
     {
@@ -773,9 +773,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.7.0",
+      "version": "2.7.1",
       "updated": "2026-12-22",
       "history": [
+        {
+          "version": "2.7.1",
+          "package": "2.12.1",
+          "date": "2026-12-22",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。利用者の決定 2026-12-22（「足せ」：Claude Code の中で始まった依頼の発生点に code を足す）による。"
+        },
         {
           "version": "2.7.0",
           "package": "2.12.0",
