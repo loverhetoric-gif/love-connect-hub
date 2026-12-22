@@ -2,6 +2,12 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.14.0（2026-12-22）
+
+- 対象のレーン：（api）
+- 規格書だけの変更（`src/` の動きは変えていない）。利用者の決定 2026-12-22（project mark と work mark を付くまで確かめる。WORLD ruler. の正本 `world-rulers/RECORD-318`・`sweeper/SPEC-049`）による。
+- 第19章の `api.commons.patrol.read` の返事に、中継が今保存している project mark と work mark の値 `marks_now` を足した（最後のページだけ）。Sweeper. が付与の記録との食い違いと、付与の無い Project を拾うため。古い受け手は読み飛ばしてよい。
+
 ## 2.13.0（2026-12-22）
 
 - 対象のレーン：（record）
