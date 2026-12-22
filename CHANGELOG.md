@@ -2,6 +2,13 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.12.0（2026-12-22）
+
+- 対象のレーン：（record）
+- 規格書だけの変更（`src/` の動きは変えていない）。利用者の指示 2026-12-22（Work が閉じた事を Sweeper. が読める記録を足す）による。
+- 第19章「Sweeper. の巡回」に、`worldrulers` が出す記録 `record.worldrulers.work.state` を足した。WORLD ruler. が Work を閉じた・開き直した時に 1 件ずつ残し、Sweeper. が読み取り（`api.commons.patrol.read`）で読めるようにする。本文の必須の項目は `work_id`・`dated_at`・`state`（`closed`／`reopened`）・`detail`。この形式より前に閉じた Work は、その Work の異常の知らせを受けた時に `closed` を 1 回だけ補う。
+- 読み取りで返す形式を 8 つから 9 つにした（`worldrulers` が流す記録は 6 つから 7 つ）。
+
 ## 2.11.0（2026-12-21）
 
 - 対象のレーン：（record）
