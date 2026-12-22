@@ -2,6 +2,13 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.15.0（2026-12-22）
+
+- 対象のレーン：（api）（event）
+- 規格書だけの変更（`src/` の動きは変えていない）。利用者の決定 2026-12-21（HUB 規格書 第19章に結果の状態を足し、WORLD ruler. がそれを送る）による。書く主体は Rhetoric Report. の `RECORD-057`。
+- 第19章の「アプリ同士のつなぎの実例」に、すでに動いている `api.worldrulers.operation.request`・`api.worldrulers.operation.cancel`・`event.worldrulers.operation.result` の 3 行を足した（登録の漏れ）。
+- `event.worldrulers.operation.result` の `status` に、`usage_limited`（使用量の上限で止まった。書く主体は `worldrulers`）と `needs_human`（人の判断が要る。書く主体は起こされたセッション）を足し、意味・書く主体・`task_id` の決まりを節にした。
+
 ## 2.14.0（2026-12-22）
 
 - 対象のレーン：（api）
