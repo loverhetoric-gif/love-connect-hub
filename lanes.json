@@ -1,5 +1,5 @@
 {
-  "package": "2.13.0",
+  "package": "2.14.0",
   "spec": 2,
   "lanes": [
     {
@@ -379,9 +379,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.5.1",
-      "updated": "2026-12-19",
+      "version": "2.6.0",
+      "updated": "2026-12-22",
       "history": [
+        {
+          "version": "2.6.0",
+          "package": "2.14.0",
+          "date": "2026-12-22",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。利用者の決定 2026-12-22（project mark と work mark を付くまで確かめる。WORLD ruler. の正本 world-rulers/RECORD-318・sweeper/SPEC-049）による。"
+        },
         {
           "version": "2.5.1",
           "package": "2.10.2",
