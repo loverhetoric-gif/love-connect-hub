@@ -1,5 +1,5 @@
 {
-  "package": "2.12.1",
+  "package": "2.13.0",
   "spec": 2,
   "lanes": [
     {
@@ -773,9 +773,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.7.1",
+      "version": "2.8.0",
       "updated": "2026-12-22",
       "history": [
+        {
+          "version": "2.8.0",
+          "package": "2.13.0",
+          "date": "2026-12-22",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。利用者の決定 2026-12-22（「stopフックで拒否だ。markが出るまでやり直しさせる。projectもworkもだ」）による。WORLD ruler. の正本は world-rulers/RECORD-318。"
+        },
         {
           "version": "2.7.1",
           "package": "2.12.1",
