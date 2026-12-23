@@ -1,13 +1,20 @@
 {
-  "package": "2.17.0",
+  "package": "2.17.1",
   "spec": 2,
   "lanes": [
     {
       "name": "key",
       "label": "キー",
-      "version": "2.2.5",
-      "updated": "2026-12-16",
+      "version": "2.2.6",
+      "updated": "2026-12-24",
       "history": [
+        {
+          "version": "2.2.6",
+          "package": "2.17.1",
+          "date": "2026-12-24",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」を今の動きに合わせた：マージは WORLD ruler. だけが行い、Upbeater の自動マージ・merge_pr・ship_change からのマージは断られる。担当は PR を下書きのまま WORLD ruler. の検査に出す。「現行の Upbeater との食い違い」は無くなったので、経緯に置き換えた。"
+        },
         {
           "version": "2.2.5",
           "package": "2.7.5",
@@ -139,9 +146,16 @@
     {
       "name": "stream",
       "label": "ストリーミング",
-      "version": "2.4.4",
-      "updated": "2026-12-16",
+      "version": "2.4.5",
+      "updated": "2026-12-24",
       "history": [
+        {
+          "version": "2.4.5",
+          "package": "2.17.1",
+          "date": "2026-12-24",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」を今の動きに合わせた：マージは WORLD ruler. だけが行い、Upbeater の自動マージ・merge_pr・ship_change からのマージは断られる。担当は PR を下書きのまま WORLD ruler. の検査に出す。「現行の Upbeater との食い違い」は無くなったので、経緯に置き換えた。"
+        },
         {
           "version": "2.4.4",
           "package": "2.7.5",
@@ -266,9 +280,16 @@
     {
       "name": "sync",
       "label": "同期",
-      "version": "2.2.4",
-      "updated": "2026-12-16",
+      "version": "2.2.5",
+      "updated": "2026-12-24",
       "history": [
+        {
+          "version": "2.2.5",
+          "package": "2.17.1",
+          "date": "2026-12-24",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」を今の動きに合わせた：マージは WORLD ruler. だけが行い、Upbeater の自動マージ・merge_pr・ship_change からのマージは断られる。担当は PR を下書きのまま WORLD ruler. の検査に出す。「現行の Upbeater との食い違い」は無くなったので、経緯に置き換えた。"
+        },
         {
           "version": "2.2.4",
           "package": "2.7.5",
@@ -379,9 +400,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.8.0",
-      "updated": "2026-12-22",
+      "version": "2.8.1",
+      "updated": "2026-12-24",
       "history": [
+        {
+          "version": "2.8.1",
+          "package": "2.17.1",
+          "date": "2026-12-24",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」を今の動きに合わせた：マージは WORLD ruler. だけが行い、Upbeater の自動マージ・merge_pr・ship_change からのマージは断られる。担当は PR を下書きのまま WORLD ruler. の検査に出す。「現行の Upbeater との食い違い」は無くなったので、経緯に置き換えた。"
+        },
         {
           "version": "2.8.0",
           "package": "2.16.0",
@@ -646,9 +674,16 @@
     {
       "name": "ai",
       "label": "AI",
-      "version": "2.5.0",
-      "updated": "2026-12-17",
+      "version": "2.5.1",
+      "updated": "2026-12-24",
       "history": [
+        {
+          "version": "2.5.1",
+          "package": "2.17.1",
+          "date": "2026-12-24",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」を今の動きに合わせた：マージは WORLD ruler. だけが行い、Upbeater の自動マージ・merge_pr・ship_change からのマージは断られる。担当は PR を下書きのまま WORLD ruler. の検査に出す。「現行の Upbeater との食い違い」は無くなったので、経緯に置き換えた。"
+        },
         {
           "version": "2.5.0",
           "package": "2.8.0",
@@ -794,9 +829,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.9.0",
-      "updated": "2026-12-23",
+      "version": "2.9.1",
+      "updated": "2026-12-24",
       "history": [
+        {
+          "version": "2.9.1",
+          "package": "2.17.1",
+          "date": "2026-12-24",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」を今の動きに合わせた：マージは WORLD ruler. だけが行い、Upbeater の自動マージ・merge_pr・ship_change からのマージは断られる。担当は PR を下書きのまま WORLD ruler. の検査に出す。「現行の Upbeater との食い違い」は無くなったので、経緯に置き換えた。"
+        },
         {
           "version": "2.9.0",
           "package": "2.17.0",
@@ -1047,9 +1089,16 @@
     {
       "name": "event",
       "label": "イベント",
-      "version": "2.6.0",
-      "updated": "2026-12-22",
+      "version": "2.6.1",
+      "updated": "2026-12-24",
       "history": [
+        {
+          "version": "2.6.1",
+          "package": "2.17.1",
+          "date": "2026-12-24",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」を今の動きに合わせた：マージは WORLD ruler. だけが行い、Upbeater の自動マージ・merge_pr・ship_change からのマージは断られる。担当は PR を下書きのまま WORLD ruler. の検査に出す。「現行の Upbeater との食い違い」は無くなったので、経緯に置き換えた。"
+        },
         {
           "version": "2.6.0",
           "package": "2.15.0",
@@ -1230,9 +1279,16 @@
     {
       "name": "media",
       "label": "メディア",
-      "version": "2.4.4",
-      "updated": "2026-12-16",
+      "version": "2.4.5",
+      "updated": "2026-12-24",
       "history": [
+        {
+          "version": "2.4.5",
+          "package": "2.17.1",
+          "date": "2026-12-24",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」を今の動きに合わせた：マージは WORLD ruler. だけが行い、Upbeater の自動マージ・merge_pr・ship_change からのマージは断られる。担当は PR を下書きのまま WORLD ruler. の検査に出す。「現行の Upbeater との食い違い」は無くなったので、経緯に置き換えた。"
+        },
         {
           "version": "2.4.4",
           "package": "2.7.5",
