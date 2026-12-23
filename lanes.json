@@ -1,5 +1,5 @@
 {
-  "package": "2.16.0",
+  "package": "2.17.0",
   "spec": 2,
   "lanes": [
     {
@@ -794,9 +794,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.8.0",
-      "updated": "2026-12-22",
+      "version": "2.9.0",
+      "updated": "2026-12-23",
       "history": [
+        {
+          "version": "2.9.0",
+          "package": "2.17.0",
+          "date": "2026-12-23",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第19章「Sweeper. の巡回」の「置き場」に、進捗の記録 record.worldrulers.session.progress は、作業ごとの最新 1 件を記録箱とは別の置き場だけに置いてよい、と足した。形式・署名・許可表と、読み取りの返事の形は変わらない。利用者の決定 2026-12-23 による。"
+        },
         {
           "version": "2.8.0",
           "package": "2.13.0",
