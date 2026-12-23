@@ -1,5 +1,5 @@
 {
-  "package": "2.17.1",
+  "package": "2.18.0",
   "spec": 2,
   "lanes": [
     {
@@ -400,9 +400,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.8.1",
+      "version": "2.9.0",
       "updated": "2026-12-24",
       "history": [
+        {
+          "version": "2.9.0",
+          "package": "2.18.0",
+          "date": "2026-12-24",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。api.lifelive.commons.usage の返事から、Claude の使用量の割合を外した。利用者の決定 2026-12-24（「総トークン量でしか測れないように直したい」「LIFElive から外せ」）による。"
+        },
         {
           "version": "2.8.1",
           "package": "2.17.1",

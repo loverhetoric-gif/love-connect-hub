@@ -2,6 +2,14 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.18.0（2026-12-24）
+
+- 対象のレーン：（api）
+- 規格書だけの変更（`src/` の動きは変えていない）。`api.lifelive.commons.usage` の返事から、Claude の使用量の割合を外した。利用者の決定 2026-12-24（「総トークン量でしか測れないように直したい」「LIFElive から外せ」）による。
+- `seven_day`・`five_hour` は `{resets_at_jst}`、`pace` は `{status, deadline_jst}` だけにした。`used_percent`・`daily_budget_percent`・`projected_at_reset_percent` は `null` も置かず、項目ごと無くす。`advice` にも割合を書かない。`available`・`level`・`stale` は変わらない。
+- 中継は、古い形の返事が届いても割合を AI へ渡さず、新しい形も受け取る。公開の順は問わない。
+- 使う所：WORLD ruler. の中継（`relay/src/commonsread.ts`）と LIFElive（`api/src/commons/reads.ts`）。どちらも Mac の測定が使えない時の使用量にだけ効く。
+
 ## 2.17.1（2026-12-24）
 
 - 対象のレーン：全レーン
