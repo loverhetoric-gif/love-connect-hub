@@ -1,13 +1,20 @@
 {
-  "package": "2.19.0",
+  "package": "2.19.1",
   "spec": 2,
   "lanes": [
     {
       "name": "key",
       "label": "キー",
-      "version": "2.2.6",
-      "updated": "2026-12-24",
+      "version": "2.2.7",
+      "updated": "2026-12-25",
       "history": [
+        {
+          "version": "2.2.7",
+          "package": "2.19.1",
+          "date": "2026-12-25",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」から、マージの前に WORLD ruler. の release の承認を求める決まりを外した。マージ・公開に本人の承認は要らず、WORLD ruler. が試験の合格・衝突の有無などの事実を確かめた PR をマージする。利用者の決定 2026-12-20・21（world-rulers/RECORD-242・wor"
+        },
         {
           "version": "2.2.6",
           "package": "2.17.1",
@@ -146,9 +153,16 @@
     {
       "name": "stream",
       "label": "ストリーミング",
-      "version": "2.4.5",
-      "updated": "2026-12-24",
+      "version": "2.4.6",
+      "updated": "2026-12-25",
       "history": [
+        {
+          "version": "2.4.6",
+          "package": "2.19.1",
+          "date": "2026-12-25",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」から、マージの前に WORLD ruler. の release の承認を求める決まりを外した。マージ・公開に本人の承認は要らず、WORLD ruler. が試験の合格・衝突の有無などの事実を確かめた PR をマージする。利用者の決定 2026-12-20・21（world-rulers/RECORD-242・wor"
+        },
         {
           "version": "2.4.5",
           "package": "2.17.1",
@@ -280,9 +294,16 @@
     {
       "name": "sync",
       "label": "同期",
-      "version": "2.2.5",
-      "updated": "2026-12-24",
+      "version": "2.2.6",
+      "updated": "2026-12-25",
       "history": [
+        {
+          "version": "2.2.6",
+          "package": "2.19.1",
+          "date": "2026-12-25",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」から、マージの前に WORLD ruler. の release の承認を求める決まりを外した。マージ・公開に本人の承認は要らず、WORLD ruler. が試験の合格・衝突の有無などの事実を確かめた PR をマージする。利用者の決定 2026-12-20・21（world-rulers/RECORD-242・wor"
+        },
         {
           "version": "2.2.5",
           "package": "2.17.1",
@@ -400,9 +421,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.10.0",
-      "updated": "2026-12-24",
+      "version": "2.10.1",
+      "updated": "2026-12-25",
       "history": [
+        {
+          "version": "2.10.1",
+          "package": "2.19.1",
+          "date": "2026-12-25",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」から、マージの前に WORLD ruler. の release の承認を求める決まりを外した。マージ・公開に本人の承認は要らず、WORLD ruler. が試験の合格・衝突の有無などの事実を確かめた PR をマージする。利用者の決定 2026-12-20・21（world-rulers/RECORD-242・wor"
+        },
         {
           "version": "2.10.0",
           "package": "2.19.0",
@@ -688,9 +716,16 @@
     {
       "name": "ai",
       "label": "AI",
-      "version": "2.5.1",
-      "updated": "2026-12-24",
+      "version": "2.5.2",
+      "updated": "2026-12-25",
       "history": [
+        {
+          "version": "2.5.2",
+          "package": "2.19.1",
+          "date": "2026-12-25",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」から、マージの前に WORLD ruler. の release の承認を求める決まりを外した。マージ・公開に本人の承認は要らず、WORLD ruler. が試験の合格・衝突の有無などの事実を確かめた PR をマージする。利用者の決定 2026-12-20・21（world-rulers/RECORD-242・wor"
+        },
         {
           "version": "2.5.1",
           "package": "2.17.1",
@@ -843,9 +878,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.9.1",
-      "updated": "2026-12-24",
+      "version": "2.9.2",
+      "updated": "2026-12-25",
       "history": [
+        {
+          "version": "2.9.2",
+          "package": "2.19.1",
+          "date": "2026-12-25",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」から、マージの前に WORLD ruler. の release の承認を求める決まりを外した。マージ・公開に本人の承認は要らず、WORLD ruler. が試験の合格・衝突の有無などの事実を確かめた PR をマージする。利用者の決定 2026-12-20・21（world-rulers/RECORD-242・wor"
+        },
         {
           "version": "2.9.1",
           "package": "2.17.1",
@@ -1103,9 +1145,16 @@
     {
       "name": "event",
       "label": "イベント",
-      "version": "2.6.1",
-      "updated": "2026-12-24",
+      "version": "2.6.2",
+      "updated": "2026-12-25",
       "history": [
+        {
+          "version": "2.6.2",
+          "package": "2.19.1",
+          "date": "2026-12-25",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」から、マージの前に WORLD ruler. の release の承認を求める決まりを外した。マージ・公開に本人の承認は要らず、WORLD ruler. が試験の合格・衝突の有無などの事実を確かめた PR をマージする。利用者の決定 2026-12-20・21（world-rulers/RECORD-242・wor"
+        },
         {
           "version": "2.6.1",
           "package": "2.17.1",
@@ -1293,9 +1342,16 @@
     {
       "name": "media",
       "label": "メディア",
-      "version": "2.4.5",
-      "updated": "2026-12-24",
+      "version": "2.4.6",
+      "updated": "2026-12-25",
       "history": [
+        {
+          "version": "2.4.6",
+          "package": "2.19.1",
+          "date": "2026-12-25",
+          "common": true,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第24章「PR の自動マージ」から、マージの前に WORLD ruler. の release の承認を求める決まりを外した。マージ・公開に本人の承認は要らず、WORLD ruler. が試験の合格・衝突の有無などの事実を確かめた PR をマージする。利用者の決定 2026-12-20・21（world-rulers/RECORD-242・wor"
+        },
         {
           "version": "2.4.5",
           "package": "2.17.1",
