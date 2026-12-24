@@ -1,5 +1,5 @@
 {
-  "package": "2.18.0",
+  "package": "2.19.0",
   "spec": 2,
   "lanes": [
     {
@@ -400,9 +400,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.9.0",
+      "version": "2.10.0",
       "updated": "2026-12-24",
       "history": [
+        {
+          "version": "2.10.0",
+          "package": "2.19.0",
+          "date": "2026-12-24",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第19章の api.commons.patrol.read の返事に、報告から拾った不具合の今の様子 bugs_now を足した（最後のページだけ）。古い受け手は読み飛ばしてよい。公開の順は問わない。利用者の決定 2026-12-24 による。"
+        },
         {
           "version": "2.9.0",
           "package": "2.18.0",
