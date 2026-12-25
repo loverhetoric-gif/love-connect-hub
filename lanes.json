@@ -1,5 +1,5 @@
 {
-  "package": "2.19.1",
+  "package": "2.20.0",
   "spec": 2,
   "lanes": [
     {
@@ -1145,9 +1145,16 @@
     {
       "name": "event",
       "label": "イベント",
-      "version": "2.6.2",
+      "version": "2.7.0",
       "updated": "2026-12-25",
       "history": [
+        {
+          "version": "2.7.0",
+          "package": "2.20.0",
+          "date": "2026-12-25",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第19章に、Upbeater が自動処理の予定の一覧と実行の数を 1 時間ごとに WORLD ruler. へ送る形式 event.upbeater.schedule.tally を足した。失敗の知らせ event.upbeater.run.failed は変わらない。利用者の決定 2026-12-25（world-rulers/RECORD-4"
+        },
         {
           "version": "2.6.2",
           "package": "2.19.1",
