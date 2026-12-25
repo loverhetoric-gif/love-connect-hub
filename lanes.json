@@ -1,5 +1,5 @@
 {
-  "package": "2.20.0",
+  "package": "2.21.0",
   "spec": 2,
   "lanes": [
     {
@@ -421,9 +421,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.10.1",
+      "version": "2.11.0",
       "updated": "2026-12-25",
       "history": [
+        {
+          "version": "2.11.0",
+          "package": "2.21.0",
+          "date": "2026-12-25",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第19章に、Upbeater が、コミットの試験の合格の記録を WORLD ruler. に問い合わせる形式 api.worldrulers.test.state を足した。利用者の決定 2026-12-25（world-rulers/RECORD-484「合格の証拠があれば、同じ試験を繰り返さない」）による。"
+        },
         {
           "version": "2.10.1",
           "package": "2.19.1",
