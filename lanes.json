@@ -893,7 +893,7 @@
           "package": "2.22.0",
           "date": "2026-12-26",
           "common": false,
-          "summary": "規格書だけの変更（src/ の動きは変えていない）。第19章に、アカウントセンターの退会と、マスターアカウントによるアカウントの削除の形式を 10 個足した：record.account.deletion.state・find・request・cancel・ties・due・purge、record.account.master.find・record.account.master.deletio"
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第19章に、アカウントセンターの退会と、マスターアカウントによるアカウントの削除の形式を 11 個足した：record.account.deletion.state・find・request・cancel・ties・due・hold・purge、record.account.master.find・record.account.master.de"
         },
         {
           "version": "2.9.2",

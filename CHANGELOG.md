@@ -5,7 +5,7 @@
 ## 2.22.0（2026-12-26）
 
 - 対象のレーン：（record）
-- 規格書だけの変更（`src/` の動きは変えていない）。第19章に、アカウントセンターの退会と、マスターアカウントによるアカウントの削除の形式を 10 個足した：`record.account.deletion.state`・`find`・`request`・`cancel`・`ties`・`due`・`purge`、`record.account.master.find`・`record.account.master.deletion.request`・`cancel`。利用者の指示 2026-12-26「退会機能は作る。マスターアカウントのみ アカウントを削除権限を付与」による。
+- 規格書だけの変更（`src/` の動きは変えていない）。第19章に、アカウントセンターの退会と、マスターアカウントによるアカウントの削除の形式を 11 個足した：`record.account.deletion.state`・`find`・`request`・`cancel`・`ties`・`due`・`hold`・`purge`、`record.account.master.find`・`record.account.master.deletion.request`・`cancel`。利用者の指示 2026-12-26「退会機能は作る。マスターアカウントのみ アカウントを削除権限を付与」による。
 - どれも呼び手はアカウントセンターの画面の裏側（`account`）だけ。マスターかどうかは台帳の印で判定し、メールアドレスの文字の一致では判定しない。
 - `deletion.ties` を足したのは、`record.pleats.person.memberships` の答えが空でも、会社に入っていないとは言い切れないため（所属の行がまだ無い人・パートナー会社の人も空で返る）。
 - 公開の順：画面の Worker（聞く側）は設定で止めたまま先に出てよい。台帳の移行 016 → account ハブ（答える側）の公開の後に、Worker の設定を入れて動かす。
