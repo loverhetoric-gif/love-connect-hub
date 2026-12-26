@@ -19,6 +19,10 @@ const CHALLENGE_RE = /^[A-Za-z0-9_-]{43}$/;
 const VERIFIER_RE = /^[A-Za-z0-9._~-]{43,128}$/;
 /** 認可コード・リフレッシュトークン：乱数 32 バイトの base64url（43 字） */
 const OPAQUE_RE = /^[A-Za-z0-9_-]{43}$/;
+/** 認可コード：43 字。登録で auth_time を許したアプリだけ、後ろに「.本人確認の時刻（秒）」が付く。台帳はコード全体の SHA-256 で照らすので、時刻を書き換えたコードは通らない */
+const CODE_RE = /^[A-Za-z0-9_-]{43}(?:\.([1-9][0-9]{0,10}))?$/;
+/** 本人確認の時刻で許す、サーバーの間の時計のずれ（秒） */
+const AUTH_TIME_SKEW = 5;
 const STATE_MAX = 512;
 const BODY_MAX = 4096;
 export const MAX_CLIENTS = 50;
@@ -61,6 +65,8 @@ export interface AppClient {
   redirectUris: string[];
   /** このアプリに許す scope（規格書 第18章の APP_SCOPES だけ）。無ければ scope は使えない */
   scopes?: string[];
+  /** 認可コードの交換で出すアクセストークンに auth_time クレーム（本人が最後にログインを通った時刻）を付けるか。省略は付けない（規格書 第18章） */
+  authTime?: boolean;
 }
 
 /**
@@ -127,8 +133,9 @@ function checkClients(a: unknown): AppClient[] | null {
     if (!Array.isArray(uris) || uris.length === 0 || uris.length > MAX_REDIRECT_URIS || !uris.every(validRedirectUri)) return null;
     const scopes = it.scopes === undefined ? [] : it.scopes;
     if (!Array.isArray(scopes) || !scopes.every((x) => typeof x === "string" && KNOWN_SCOPES.includes(x))) return null;
+    if (it.auth_time !== undefined && typeof it.auth_time !== "boolean") return null;
     if (out.some((c) => c.id === it.client_id)) return null;
-    out.push({ id: it.client_id, app: it.app, aud: it.aud, redirectUris: [...(uris as string[])], ...(scopes.length ? { scopes: [...new Set(scopes as string[])] } : {}) });
+    out.push({ id: it.client_id, app: it.app, aud: it.aud, redirectUris: [...(uris as string[])], ...(scopes.length ? { scopes: [...new Set(scopes as string[])] } : {}), ...(it.auth_time === true ? { authTime: true } : {}) });
   }
   return out;
 }
@@ -152,8 +159,12 @@ export interface AuthorizeFlow {
   scope?: string | null;
 }
 
-/** hooks.person の答え。emailSha256 は scope が invite_accept の時だけ使う（Google が確かめたメールの SHA-256。google-email-v1 の正規化） */
-export type AuthorizePerson = string | { person: string; emailSha256?: string | null };
+/**
+ * hooks.person の答え。emailSha256 は scope が invite_accept の時だけ使う（Google が確かめたメールの SHA-256。google-email-v1 の正規化）。
+ * authTime は、本人が最後に出す側のログイン（Google）を通り終えた時刻（秒）。登録で auth_time を許したアプリの時だけ使う。
+ * ログインを通り終えた所で控えた値だけを渡し、認可の要求を受けた時刻で代えない。分からなければ渡さない
+ */
+export type AuthorizePerson = string | { person: string; emailSha256?: string | null; authTime?: number | null };
 
 export interface AppTokenHooks {
   /** いまログインしている人を返す（無ければ null）。forceLogin は `prompt=login` か scope `invite_accept` の最初の 1 回。scope は要求の scope */
@@ -208,7 +219,7 @@ export const APP_TOKEN_PATHS = {
 
 export function createAppTokenServer(opts: AppTokenServerOptions): AppTokenServer {
   if (!/^https:\/\/[^/]+$/.test(opts.issuer)) throw new AppTokenConfigError("issuer は https:// ＋ ホスト（末尾の / なし）にしてください");
-  const clients = checkClients(opts.clients.map((c) => ({ client_id: c.id, app: c.app, aud: c.aud, redirect_uris: c.redirectUris, ...(c.scopes ? { scopes: c.scopes } : {}) })));
+  const clients = checkClients(opts.clients.map((c) => ({ client_id: c.id, app: c.app, aud: c.aud, redirect_uris: c.redirectUris, ...(c.scopes ? { scopes: c.scopes } : {}), ...(c.authTime !== undefined ? { auth_time: c.authTime } : {}) })));
   if (!clients) throw new AppTokenConfigError("アプリの登録の形が正しくありません");
   const access = parseTtl(opts.ttl?.access, DEFAULT_ACCESS_TTL, ACCESS_TTL_MIN, ACCESS_TTL_MAX);
   const refresh = parseTtl(opts.ttl?.refresh, DEFAULT_REFRESH_TTL, REFRESH_TTL_MIN, REFRESH_TTL_MAX);
@@ -277,7 +288,10 @@ export function createAppTokenServer(opts: AppTokenServerOptions): AppTokenServe
       if (resume) return back({ error: "access_denied" }, "denied");
       return hooks.startLogin(flow, { request, reason: "login" });
     }
-    const code = randomToken(32);
+    // 本人確認の時刻：許したアプリだけ。先の時刻（サーバーの間の時計のずれ 5 秒を超える物）・形の違う値は付けない（使う側は「無い」として断る）
+    const at = client.authTime && got0 && typeof got0 === "object" ? got0.authTime : null;
+    const authTime = typeof at === "number" && Number.isInteger(at) && at > 0 && at <= Math.floor(now() / 1000) + AUTH_TIME_SKEW ? at : null;
+    const code = randomToken(32) + (authTime !== null ? `.${authTime}` : "");
     const got = await store.issueCode({ person, client: client.id, redirect: redirectUri, challenge: flow.challenge, codeSha: await sha256Hex(code), ttl: codeTtl!, ...(emailSha256 ? { emailSha256 } : {}) });
     if (got.code === "ok") return back({ code }, "issued");
     // 止まっている人：ログイン状態を捨てて、ログインからやり直す（戻ってきても同じなら、断る）
@@ -305,9 +319,9 @@ export function createAppTokenServer(opts: AppTokenServerOptions): AppTokenServe
     return f;
   }
 
-  async function mint(client: AppClient, person: string, grant: string, nowSec: number, emailSha256?: string): Promise<string> {
-    // email_sha256 は、招待の受け取り用のスコープのログインの認可コードの交換の時だけ（リフレッシュでは付けない）
-    return signJwt(opts.signingKey, { iss: issuer, sub: person, aud: client.aud, exp: nowSec + access!, iat: nowSec, jti: randomToken(12), client_id: client.id, gid: grant, ...(emailSha256 ? { email_sha256: emailSha256 } : {}) });
+  async function mint(client: AppClient, person: string, grant: string, nowSec: number, once: { emailSha256?: string; authTime?: number } = {}): Promise<string> {
+    // once：認可コードの交換の時だけ付けるクレーム（リフレッシュでは付けない）。email_sha256 は招待の受け取り用のスコープ、auth_time は登録で許したアプリだけ
+    return signJwt(opts.signingKey, { iss: issuer, sub: person, aud: client.aud, exp: nowSec + access!, iat: nowSec, jti: randomToken(12), client_id: client.id, gid: grant, ...(once.emailSha256 ? { email_sha256: once.emailSha256 } : {}), ...(once.authTime !== undefined ? { auth_time: once.authTime } : {}) });
   }
 
   async function token(request: Request): Promise<Response> {
@@ -320,10 +334,12 @@ export function createAppTokenServer(opts: AppTokenServerOptions): AppTokenServe
     const grantType = f.get("grant_type");
     const refreshToken = randomToken(32);
     let got: TokenGrantResult;
+    let authTime: number | undefined;
     if (grantType === "authorization_code") {
       const code = f.get("code"), verifier = f.get("code_verifier"), redirectUri = f.get("redirect_uri");
       if (!code || !verifier || !redirectUri) return oauthError(400, "invalid_request");
-      if (!OPAQUE_RE.test(code) || !isCodeVerifier(verifier) || !client.redirectUris.includes(redirectUri)) return oauthError(400, "invalid_grant");
+      const shape = CODE_RE.exec(code);
+      if (!shape || !isCodeVerifier(verifier) || !client.redirectUris.includes(redirectUri)) return oauthError(400, "invalid_grant");
       got = await store.redeemCode({
         codeSha: await sha256Hex(code),
         client: client.id,
@@ -333,6 +349,8 @@ export function createAppTokenServer(opts: AppTokenServerOptions): AppTokenServe
         refreshSha: await sha256Hex(refreshToken),
         ttl: refresh!,
       });
+      // コード全体の SHA-256 が台帳と合った時だけ使われる（合わなければ下で断る）
+      if (client.authTime && shape[1] !== undefined) authTime = Number(shape[1]);
     } else if (grantType === "refresh_token") {
       const old = f.get("refresh_token");
       if (!old) return oauthError(400, "invalid_request");
@@ -347,7 +365,7 @@ export function createAppTokenServer(opts: AppTokenServerOptions): AppTokenServe
       return oauthError(400, got.code === "bad_input" ? "invalid_request" : "invalid_grant");
     }
     const emailSha256 = grantType === "authorization_code" && typeof got.emailSha256 === "string" && SHA256_HEX_RE.test(got.emailSha256) && (client.scopes ?? []).includes(APP_SCOPES.INVITE_ACCEPT) ? got.emailSha256 : undefined;
-    const accessToken = await mint(client, got.person, got.grant, nowSec, emailSha256);
+    const accessToken = await mint(client, got.person, got.grant, nowSec, { emailSha256, authTime });
     return noStore(json(200, { access_token: accessToken, token_type: "Bearer", expires_in: access, refresh_token: refreshToken }));
   }
 
