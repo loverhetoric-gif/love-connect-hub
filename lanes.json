@@ -1,5 +1,5 @@
 {
-  "package": "2.23.0",
+  "package": "2.24.0",
   "spec": 2,
   "lanes": [
     {
@@ -421,9 +421,16 @@
     {
       "name": "api",
       "label": "API",
-      "version": "2.11.0",
-      "updated": "2026-12-25",
+      "version": "2.12.0",
+      "updated": "2026-12-26",
       "history": [
+        {
+          "version": "2.12.0",
+          "package": "2.24.0",
+          "date": "2026-12-26",
+          "common": false,
+          "summary": "第18章に、本人確認の時刻（auth_time クレーム）を足した。アプリの登録に auth_time: true のあるアプリだけ、認可コードの交換で出すアクセストークンに、本人が最後にログイン（Google）を通り終えた時刻が付く。prompt=login はブラウザのアドレスから外せるため、送った要求ではなく、返ってきた時刻で判定できるようにする。"
+        },
         {
           "version": "2.11.0",
           "package": "2.21.0",
