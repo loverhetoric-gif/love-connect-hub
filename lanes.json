@@ -1,5 +1,5 @@
 {
-  "package": "2.22.0",
+  "package": "2.23.0",
   "spec": 2,
   "lanes": [
     {
@@ -885,9 +885,16 @@
     {
       "name": "record",
       "label": "レコード",
-      "version": "2.10.0",
+      "version": "2.11.0",
       "updated": "2026-12-26",
       "history": [
+        {
+          "version": "2.11.0",
+          "package": "2.23.0",
+          "date": "2026-12-26",
+          "common": false,
+          "summary": "規格書だけの変更（src/ の動きは変えていない）。第19章に、退会のための PLEATS. の形式を 2 つ足した：record.pleats.person.standing（会社の唯一の管理者かの答え）・record.pleats.person.unlink（完全削除の直前に、PLEATS. 側のひもづけだけを切る）。利用者の指示 2026-12-26「退会機能は作る。マスターアカウントのみ "
+        },
         {
           "version": "2.10.0",
           "package": "2.22.0",

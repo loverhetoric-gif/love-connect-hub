@@ -2,6 +2,14 @@
 
 各バージョンの最初の行「対象のレーン」から、レーンごとのバージョン（`lanes.json`）を作る（`npm run lanes`）。書き方は「全レーン」か、`（key）` のようにレーン名を括弧で書いた並び。
 
+## 2.23.0（2026-12-26）
+
+- 対象のレーン：（record）
+- 規格書だけの変更（`src/` の動きは変えていない）。第19章に、退会のための PLEATS. の形式を 2 つ足した：`record.pleats.person.standing`（会社の唯一の管理者かの答え）・`record.pleats.person.unlink`（完全削除の直前に、PLEATS. 側のひもづけだけを切る）。利用者の指示 2026-12-26「退会機能は作る。マスターアカウントのみ アカウントを削除権限を付与」による。
+- `record.account.deletion.request` を呼ぶ前の確かめを、`memberships` と `deletion.ties` から `standing` に替えた。会社に入っているだけの人も断っていたのを、RhetoricISM COMMONS.md §14 のとおり、唯一の管理者と確かめられない人だけにするため。`memberships` の形は変えない。
+- 公開の順：PLEATS.（答える側）が先、アカウントセンターの画面の Worker（聞く側）が後。逆の間は断る側に倒れ、誰も消えない。
+- 使う所：PLEATS-web の `server/pleats-hub.mjs` と RhetoricISM の `account-center/web/`。ほかのアプリの直しは要らない。
+
 ## 2.22.0（2026-12-26）
 
 - 対象のレーン：（record）
